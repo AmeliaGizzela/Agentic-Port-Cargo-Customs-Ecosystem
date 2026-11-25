@@ -5,7 +5,8 @@ Armada OceanLine tetap simulasi; umpan ini hanya memperkaya persepsi lingkungan 
 
 Konfigurasi:
   AISSTREAM_API_KEY   kunci API gratis dari aisstream.io (env var, atau baris di file .env di root proyek)
-  AISSTREAM_BBOX      opsional, "lat_sw,lon_sw,lat_ne,lon_ne" (default: Laut Jawa sekitar Tanjung Priok)
+  AISSTREAM_BBOX      opsional, "lat_sw,lon_sw,lat_ne,lon_ne" (default: Laut Jawa + Selat Bangka + Singapura;
+                      cakupan penerima AISStream di Indonesia terbatas, kotak sempit sering kosong)
 Tanpa kunci, umpan nonaktif dan endpoint /api/v1/ais/live mengembalikan status "disabled".
 """
 from __future__ import annotations
@@ -19,7 +20,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 AISSTREAM_URL = "wss://stream.aisstream.io/v0/stream"
-DEFAULT_BBOX = (-7.0, 105.0, -4.5, 108.5)   # lat_sw, lon_sw, lat_ne, lon_ne
+DEFAULT_BBOX = (-8.5, 103.0, 2.0, 115.0)    # lat_sw, lon_sw, lat_ne, lon_ne: Laut Jawa, Bangka, Singapura
 MAX_AGE_S = 30 * 60                           # kapal tanpa laporan > 30 menit dibuang
 
 
@@ -85,6 +86,7 @@ class AisFeed:
         self.last_error: str | None = None
         self.messages = 0
         self.connected_since: str | None = None
+        self.subscribed = False
 
     # ---- lifecycle -------------------------------------------------------
     def start(self) -> "AisFeed":
@@ -113,7 +115,7 @@ class AisFeed:
         vessels.sort(key=lambda d: d["shipName"])
         lat_sw, lon_sw, lat_ne, lon_ne = bbox()
         return {"status": self.status, "source": "aisstream.io", "vessels": vessels, "count": len(vessels),
-                "messages": self.messages, "connectedSinceUtc": self.connected_since, "lastError": self.last_error,
+                "messages": self.messages, "subscribed": self.subscribed, "connectedSinceUtc": self.connected_since, "lastError": self.last_error,
                 "boundingBox": {"latSw": lat_sw, "lonSw": lon_sw, "latNe": lat_ne, "lonNe": lon_ne}}
 
     # ---- worker ----------------------------------------------------------
@@ -124,7 +126,7 @@ class AisFeed:
         while not self._stop.is_set():
             try:
                 self.status = "connecting"
-                with connect(AISSTREAM_URL, open_timeout=15, close_timeout=5) as ws:
+                with connect(AISSTREAM_URL, open_timeout=60, close_timeout=5) as ws:
                     lat_sw, lon_sw, lat_ne, lon_ne = bbox()
                     ws.send(json.dumps({"APIKey": api_key(),
                                         "BoundingBoxes": [[[lat_sw, lon_sw], [lat_ne, lon_ne]]],
@@ -134,13 +136,19 @@ class AisFeed:
                     self.connected_since = datetime.now(timezone.utc).isoformat(timespec="seconds")
                     backoff = 2.0
                     while not self._stop.is_set():
-                        raw = ws.recv(timeout=60)
+                        try:
+                            raw = ws.recv(timeout=30)
+                        except TimeoutError:
+                            continue  # tidak ada lalu lintas di bounding box; koneksi tetap hidup (ping/pong)
                         try:
                             msg = json.loads(raw)
                         except (TypeError, ValueError):
                             continue
                         if "error" in msg:  # AISStream mengirim {"error": "..."} bila kunci salah
                             raise RuntimeError(str(msg["error"]))
+                        if msg.get("MessageType") == "SubscriptionConfirmation":
+                            self.subscribed = True
+                            continue
                         doc = parse_position(msg)
                         if doc:
                             self.messages += 1

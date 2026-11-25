@@ -72,7 +72,9 @@ sebagai layer konteks lingkungan (armada OceanLine sendiri tetap simulasi, agar 
 3. Restart `python run_all.py`. Server OceanLine membuka WebSocket ke AISStream di thread latar; data tersedia di
    `GET /api/v1/ais/live` (resource governance `ais`) dan muncul di peta sebagai titik abu-abu.
 
-Tanpa kunci, fitur ini nonaktif secara otomatis dan sistem berjalan seperti biasa.
+Tanpa kunci, fitur ini nonaktif secara otomatis dan sistem berjalan seperti biasa. Cakupan penerima AISStream di
+Indonesia terbatas (relawan), sehingga kotak default dibuat luas (Laut Jawa, Selat Bangka, Singapura); ubah lewat
+`AISSTREAM_BBOX` bila perlu. Handshake ke AISStream bisa memakan 20-30 detik.
 
 ## 3. Evaluasi & pengujian
 
