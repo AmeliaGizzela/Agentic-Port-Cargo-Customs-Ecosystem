@@ -17,7 +17,7 @@ from pydantic import BaseModel
 
 from common import timeutil as tu
 from common.agent_base import EnterpriseContext
-from common.config import API_KEYS, DATA_DIR, api_url, enterprise_db_path, model_dir
+from common.config import API_KEYS, CONTROL_CENTER, DATA_DIR, ENTERPRISES, api_url, dash_url, enterprise_db_path, model_dir
 from common.db import Database
 from common.enterprise_base import consumer_from_key, create_enterprise_app, make_guard, register_tool
 from enterprises.customs.agents import OFFICER_ROLE, CustomsRepo, OfficerDesk, RiskAgent, VerificationAgent
@@ -465,8 +465,27 @@ def web_index():
 
 @app.get("/ui/config.json", include_in_schema=False)
 def web_config():
-    """Kunci demo Customs (sama dengan common/config.py; bukan rahasia) + role tunggal untuk web app."""
-    return {"api_key": API_KEYS[EID], "role": OFFICER_ROLE, "api_base": "", "streamlit": "http://127.0.0.1:8505"}
+    """Kunci demo Customs (sama dengan common/config.py; bukan rahasia), role tunggal, dan tautan ekosistem."""
+    links = [{"id": "control_center", "name": CONTROL_CENTER["short"],
+              "url": dash_url("control_center")}]
+    links += [{"id": k, "name": v["name"], "url": dash_url(k)} for k, v in ENTERPRISES.items() if k != EID]
+    return {"api_key": API_KEYS[EID], "role": OFFICER_ROLE, "api_base": "", "api_url": api_url(EID),
+            "ecosystem": links}
+
+
+@app.get("/customs/api/ecosystem-status", tags=["native"])
+def ecosystem_status(consumer: str = Depends(make_guard(ctx, "review_queue"))):
+    """Status skenario dari Control Center (dibaca lewat server Customs, jadi web app tidak perlu CORS)."""
+    out = {"control_center": False, "run": None, "pending": None, "sim_time_h": ctx.now()}
+    try:
+        r = requests.get(f"{api_url('control_center')}/scenario/status", timeout=5)
+        r.raise_for_status()
+        out.update(r.json(), control_center=True)
+    except Exception:
+        pass
+    run = out.get("run") or {}
+    out["run"] = {k: run.get(k) for k in ("run_id", "scenario", "strategy", "status", "step")} if run else None
+    return out
 
 
 app.mount("/ui/static", StaticFiles(directory=WEB_DIR), name="customs-web")
