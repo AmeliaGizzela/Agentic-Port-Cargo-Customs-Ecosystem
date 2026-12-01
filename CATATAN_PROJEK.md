@@ -177,18 +177,27 @@ Tugas khusus:
 
 | | |
 |---|---|
-| Tab dashboard | Ringkasan · Jadwal Truk (VRPTW) · Jaringan Jalan · Job & Kontrak · … |
-| Endpoint yang dipanggil dashboard | `/gc/v2/Fleet` `/gc/v2/Jobs` `/gc/v2/TripPlan` `/gc/v2/RoadNetwork` `/gc/v2/Route` `/gc/v2/Contracts` `/gc/v2/Shared/DeliveryStatus` `/gc/v2/Shared/Kpi` |
-| Format khusus | Envelope `{Status, Data}`, waktu Unix epoch → dibuka lewat fungsi `data()` di dashboard (baris ±27) |
-| Role sekarang → jadi | Logistics Manager, Dispatcher, Viewer → **Logistics Manager** |
+| Tab dashboard | Ringkasan · Jadwal Truk (VRPTW) · Jaringan Jalan · **Risiko Telat (ML)** · Job & Kontrak · Agen & Pesan · Data Explorer · Audit & Governance |
+| Endpoint yang dipanggil dashboard | `/gc/v2/Fleet` `/gc/v2/Jobs` `/gc/v2/TripPlan` `/gc/v2/RoadNetwork` `/gc/v2/Route` `/gc/v2/Contracts` `/gc/v2/Shared/DeliveryStatus` `/gc/v2/Shared/Kpi` `/gc/v2/RiskModel` `/gc/v2/Risk` `POST /gc/v2/Risk/WhatIf` |
+| Format khusus | Envelope `{Status, Data}`, waktu Unix epoch → dibuka lewat fungsi `call()` di dashboard. Status selain `OK` (`NOT_FOUND`, `NO_ROUTE`) membawa `Message` dan `Data: null` |
+| AI / ML | Dijkstra (networkx) + VRPTW multi-trip (greedy + local search) **+ Gradient Boosting Classifier prediksi risiko telat per shipment** (`enterprises/globalcargo/delay_model.py`) |
+| Role sekarang → jadi | Logistics Manager, Dispatcher, Viewer → **Logistics Manager** (dashboard tidak punya pengecekan role lain; dropdown ikut Tahap 1 Kak Syakira) |
 
 Tugas khusus:
-- [ ] Cek fungsi `data()` menangani `Status` selain sukses (jangan sampai dashboard crash kalau `Data` kosong).
-- [ ] Tab Jaringan Jalan: jalankan S4 (banjir), pastikan rute pindah ke Kalimalang (84 → 156 menit) dan tampil di peta.
-- [ ] Tab Jadwal Truk: jalankan S5 (truk ditarik), pastikan jadwal ulang tampil tanpa error.
-- [ ] Cek CFP trucking/express dari ImportExport tetap diterima (koordinasi dengan Adit).
+- [x] Cek fungsi `data()` menangani `Status` selain sukses → diganti `call()` yang tahan server mati, HTTP 4xx/5xx, dan `Status` bukan `OK` — Amar
+- [x] Tab Jaringan Jalan: S4 (banjir) → rute pindah ke Kalimalang (84 → 156 menit), rute terpilih disorot hijau di peta — Amar
+- [x] Tab Jadwal Truk: S5 (truk ditarik) → jadwal ulang tampil tanpa error — Amar
+- [x] CFP trucking dari ImportExport tetap diterima (`ACCEPT` → kontrak muncul), payload `delivery_plan` ke ImportExport tidak diubah — Amar
 
-**Catatan revisi:** _(isi)_
+**Catatan revisi (Amar, 01/12/2026, branch `revisi/globalcargo`):**
+- **Komponen ML baru:** `delay_model.py`, Gradient Boosting Classifier P(telat) per shipment. Data latih sintetis `data/globalcargo/delivery_history.csv` (10.635 baris, seed 42) dibuat dengan menjalankan Planner VRPTW lalu merealisasikannya dengan noise (macet, antre gate, release molor). Uji: ROC-AUC 0,969, recall telat 88% vs 29% aturan "slack < 0". Model dilatih otomatis saat server pertama jalan (disimpan di `enterprises/globalcargo/models/`, di-ignore git).
+- `fleet_planning_agent` memanggil model setelah setiap replanning → tabel `ShipmentRisk`, decision trace `PLAN_TRUCKS` berisi P(telat), dan keputusan `EARLY_WARNING` (✋) bila P(telat) ≥ 60%. ML hanya peringatan dini, **tidak mengubah jadwal**, jadi angka J evaluasi tetap sama (dicek S0, S1, S4, S5, S7).
+- `DeliveryStatus` dan `Kpi` menambah field: `ConfirmedContainers`, `EstimatedContainers`, `HoldContainers`, `PlanBasis` (CONFIRMED/TENTATIVE), `LateRisk`, `RiskLevel`, `AwaitingCustomsJobs`, `HighRiskShipments`. Field lama tidak berubah.
+- `/gc/v2/Route`: node tidak dikenal → `404 NOT_FOUND`, rute terputus → `NO_ROUTE` (sebelumnya error 500). `RoadNetwork` menambah `NormalMinutes`.
+- Governance: resource `RiskModel` (hanya Control Center), `subcon_human_approval_jt: 50` (penawaran subkon > Rp50 jt ditandai ✋ butuh Logistics Manager), batas AI untuk ML.
+- Dashboard: cek server sekali di awal (tidak ada lagi 9 kotak error), metrik tidak lagi "None j", tab baru Risiko Telat (ML) + form what-if, garis "sekarang" di Gantt, kolom epoch dibuat jam terbaca.
+- Decision trace tidak lagi menulis "PORT->Cikarang - mnt".
+- Test baru `tests/test_globalcargo.py` (3 test). Total sekarang **20 passed**.
 
 #### 5. 📦 ImportExport — Adit
 
@@ -234,8 +243,8 @@ bertanggung jawab adalah dua PIC di kolom "Dicek oleh".
 |---|---|---|---|---|---|
 | 1 | OceanLine → SmartPort (ETA → negosiasi sandar) | Skenario S1 | Pesan `ETA_UPDATE → PROPOSE → COUNTER_PROPOSE → ACCEPT → CONFIRM` di Control Center; jadwal dermaga berubah | OceanLine + Jovi | [ ] |
 | 2 | Negosiasi buntu → mediasi Control Center | Skenario S8 | 3 ronde buntu → `MEDIATION_REQUEST` → opsi C | Kak Syakira + Jovi | [ ] |
-| 3 | SmartPort → GlobalCargo (kontainer siap → truk) | Skenario S1 / S3 | `container_availability` → `delivery_plan`; jadwal truk berubah | Jovi + Amar | [ ] |
-| 4 | ImportExport ↔ GlobalCargo (Contract Net trucking) | Skenario S0 / S5 | CFP → PROPOSE → ACCEPT; kontrak muncul di dua dashboard | Adit + Amar | [ ] |
+| 3 | SmartPort → GlobalCargo (kontainer siap → truk) | Skenario S1 / S3 | `container_availability` → `delivery_plan`; jadwal truk berubah | Jovi + Amar | [x] sisi GC (Amar) |
+| 4 | ImportExport ↔ GlobalCargo (Contract Net trucking) | Skenario S0 / S5 | CFP → PROPOSE → ACCEPT; kontrak muncul di dua dashboard | Adit + Amar | [x] sisi GC (Amar) |
 | 5 | ImportExport → Customs (dokumen → deklarasi) | Skenario S2 | Deklarasi SHP-003 masuk antrian Customs | Adit + Mas Iko | [ ] |
 | 6 | Customs → SmartPort → GlobalCargo (rilis → replanning truk) | S0 dengan mode otomatis OFF, lalu Setujui di Customs | Status rilis berubah, truk dijadwal ulang | Mas Iko + Jovi + Amar | [ ] |
 | 7 | Customs → OceanLine (MCP `get_manifest`) | Skenario S6 | Customs boleh, GlobalCargo ditolak `403` | Mas Iko + OceanLine | [ ] |
@@ -305,7 +314,7 @@ ini otomatis nonaktif.
 | 🌐 Control Center | :8000 | :8500 | Message bus A2A, mediator Nash bargaining, objektif J | `control_center/` | Ecosystem Admin, Auditor |
 | 🚢 OceanLine | :8001 | :8501 | Gradient Boosting prediksi ETA (+ layer AIS) | `enterprises/oceanline/eta_model.py`, `ais_feed.py` | Fleet Operator, Commercial Manager, Viewer |
 | ⚓ SmartPort | :8002 | :8502 | Mixed-Integer Programming (berth allocation) | `enterprises/smartport/berth_mip.py` | Port Planner, Yard Supervisor, Viewer |
-| 🚚 GlobalCargo | :8003 | :8503 | VRPTW + local search, Dijkstra | `enterprises/globalcargo/vrp.py` | Logistics Manager, Dispatcher, Viewer |
+| 🚚 GlobalCargo | :8003 | :8503 | VRPTW + local search, Dijkstra, Gradient Boosting risiko telat | `enterprises/globalcargo/vrp.py`, `delay_model.py` | Logistics Manager, Dispatcher, Viewer |
 | 📦 ImportExport | :8004 | :8504 | NLP dokumen (TF-IDF + LogReg) + rule engine | `enterprises/importexport/doc_nlp.py` | Trade Officer, Procurement Manager, Viewer |
 | 🛃 Customs | :8005 | :8505 | Isolation Forest + policy rules, human-in-the-loop | `enterprises/customs/risk_model.py` | Customs Officer, Risk Analyst, Supervisor |
 
@@ -430,3 +439,4 @@ merge dan memastikan layer AIS + peta street/satelit tetap jalan dua-duanya.
 |---|---|---|
 | 01/12/2026 | _(isi)_ | Draft awal catatan projek dibuat |
 | 01/12/2026 | _(isi)_ | Tambah pembagian revisi per dashboard (bagian 3.1–3.6) |
+| 01/12/2026 | Amar | Catatan revisi GlobalCargo (bagian 3.4 no. 4) + baris GlobalCargo di bagian 5 |

@@ -1,6 +1,7 @@
 """AI Agents GlobalCargo Logistics (A_3) + repositori (skema PascalCase, waktu epoch).
 
-- fleet_planning_agent : VRPTW multi-trip + local search, adaptive replanning saat ketersediaan/armada berubah
+- fleet_planning_agent : VRPTW multi-trip + local search, adaptive replanning saat ketersediaan/armada berubah,
+                         lalu model ML (Gradient Boosting) memprediksi risiko telat per shipment (early warning)
 - route_agent          : graf jalan & shortest path (networkx); bereaksi terhadap penutupan jalan/kongesti
 - commercial_agent     : Contract Net Protocol - penawaran trucking standar & express (truk subkon)
 """
@@ -17,6 +18,7 @@ from common.agent_base import Agent
 from common.config import DATA_DIR
 from data.master_data import COSTS, TRIP_PRICE_JT
 from enterprises.globalcargo import vrp
+from enterprises.globalcargo.delay_model import RISK_HIGH, DeliveryRiskModel, features_from_plan, risk_level
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS Truck(TruckId TEXT PRIMARY KEY, PlateNo TEXT, Type TEXT, Status TEXT, HomeNode TEXT,
@@ -34,6 +36,8 @@ CREATE TABLE IF NOT EXISTS TripPlan(PlanVersion INTEGER, JobId TEXT, TruckId TEX
   DeliveredEpoch INTEGER, DoneEpoch INTEGER, PRIMARY KEY(PlanVersion, JobId));
 CREATE TABLE IF NOT EXISTS PlanMeta(PlanVersion INTEGER PRIMARY KEY, CreatedSimEpoch INTEGER, TriggerName TEXT,
   Strategy TEXT, Mode TEXT, Objective REAL, SolveMs REAL, TrucksUsed INTEGER, LateContainers INTEGER, Evaluations INTEGER);
+CREATE TABLE IF NOT EXISTS ShipmentRisk(PlanVersion INTEGER, ShipmentRef TEXT, LateRisk REAL, RiskLevel TEXT,
+  FeaturesJson TEXT, PRIMARY KEY(PlanVersion, ShipmentRef));
 CREATE TABLE IF NOT EXISTS Quote(QuoteId TEXT PRIMARY KEY, RequestId TEXT, Customer TEXT, Kind TEXT, PayloadJson TEXT,
   Status TEXT, CreatedSimEpoch INTEGER);
 """
@@ -86,6 +90,15 @@ class GlobalCargoRepo:
     def graph(self):
         return vrp.build_graph(self.nodes(), self.edges())
 
+    def free_graph(self):
+        """Graf jalan normal (semua ruas terbuka, tanpa kongesti) sebagai pembanding rasio kongesti."""
+        return vrp.build_graph(self.nodes(), [dict(e, Status="OPEN", CongestionFactor=1.0) for e in self.edges()])
+
+    def current_risks(self) -> dict[str, dict]:
+        v = self.current_version()
+        rows = self.db.query("SELECT * FROM ShipmentRisk WHERE PlanVersion=?", (v,)) if v else []
+        return {r["ShipmentRef"]: r for r in rows}
+
     def trucks(self) -> list[dict]:
         return self.db.query("SELECT * FROM Truck ORDER BY TruckId")
 
@@ -100,6 +113,11 @@ class GlobalCargoRepo:
         return self.db.query("SELECT * FROM TripPlan WHERE PlanVersion=? ORDER BY TruckId, Seq", (v,)) if v else []
 
 
+def _mins(tt: dict, dest: str) -> str:
+    m = tt.get(dest, {}).get("minutes")
+    return "-" if m is None else ("tidak terjangkau" if not math.isfinite(m) else f"{m:.0f}")
+
+
 def _sig(obj) -> str:
     return hashlib.md5(json.dumps(obj, sort_keys=True, default=str).encode()).hexdigest()
 
@@ -107,12 +125,17 @@ def _sig(obj) -> str:
 class FleetPlanningAgent(Agent):
     name = "fleet_planning_agent"
     role = "Planning & Optimization Agent"
-    description = "Menjadwalkan truk (multi-trip VRPTW + local search) dan melakukan replanning adaptif."
+    description = ("Menjadwalkan truk (multi-trip VRPTW + local search), melakukan replanning adaptif, dan "
+                   "memprediksi risiko telat per shipment dengan model ML (Gradient Boosting).")
     skills = [{"id": "vrptw", "name": "Truck scheduling VRPTW", "description": "Konstruksi greedy + local search",
-               "tags": ["optimization", "routing"]}]
+               "tags": ["optimization", "routing"]},
+              {"id": "delivery_risk", "name": "Prediksi risiko telat (ML)",
+               "description": "GradientBoostingClassifier P(telat) per shipment dari fitur rencana",
+               "tags": ["machine-learning", "prediction"]}]
 
-    def __init__(self, ctx, repo: GlobalCargoRepo):
+    def __init__(self, ctx, repo: GlobalCargoRepo, risk_model: DeliveryRiskModel | None = None):
         self.repo = repo
+        self.risk_model = risk_model
         super().__init__(ctx)
 
     def reset_state(self) -> None:
@@ -172,7 +195,7 @@ class FleetPlanningAgent(Agent):
         now = self.ctx.now()
         G = self.repo.graph()
         rows = self.repo.jobs()
-        tt = vrp.travel_table(G, {r["DestinationNode"] for r in rows} | {"WH_SUNTER"})
+        tt = vrp.travel_table(G, {r["DestinationNode"] for r in rows} | {"WH_SUNTER", "WH_CIKARANG", "WH_KARAWANG"})
         prev = self.repo.current_trips()
         fixed, fixed_ids = [], set()
         for tr in prev:
@@ -212,22 +235,56 @@ class FleetPlanningAgent(Agent):
         late = sum(1 for tr in all_trips if tr["deliver_h"] > tu.from_epoch(
             next(r for r in rows if r["JobId"] == tr["job_id"])["DeadlineEpoch"]) + 1e-6)
         used = len({tr["truck_id"] for tr in all_trips})
+        estimated = sum(1 for r in rows if r["ReadyStatus"] == "ESTIMATED" and r["ReadyEpoch"] is not None)
         self.repo.db.execute("INSERT INTO PlanMeta VALUES (?,?,?,?,?,?,?,?,?,?)", (
             version, tu.to_epoch(now), trigger, self.ctx.strategy, mode, res["objective"], res["solve_ms"], used, late,
             res["evaluations"]))
+        risks = self.assess_risk(version, all_trips, rows, tt)
+        high = {s: p for s, p in risks.items() if p >= RISK_HIGH}
         self.beliefs = {"plan_version": version, "jobs_planned": len(all_trips), "waiting_release": len(waiting),
-                        "trucks_used": used, "late_containers": late}
+                        "awaiting_customs_estimated": estimated, "trucks_used": used, "late_containers": late,
+                        "late_risk": risks}
+        top = sorted(risks.items(), key=lambda x: -x[1])[:3]
         self.decide("PLAN_TRUCKS", f"Pemicu: {trigger}", [
             f"Mode {mode}: {len(jobs)} job direncanakan ulang, {len(fixed)} trip sudah berjalan (dibekukan)",
-            f"Rute Dijkstra: PORT->Cikarang {tt.get('WH_CIKARANG', {}).get('minutes', '-')} mnt, "
-            f"PORT->Karawang {tt.get('WH_KARAWANG', {}).get('minutes', '-')} mnt",
+            f"Rute Dijkstra: PORT->Cikarang {_mins(tt, 'WH_CIKARANG')} mnt, PORT->Karawang {_mins(tt, 'WH_KARAWANG')} mnt",
             f"Objektif {res['objective']} ({res['evaluations']} evaluasi local search, {res['solve_ms']} ms)",
-            f"Job menunggu release/hold: {len(waiting)}"],
+            f"Job menunggu release/hold: {len(waiting)}; job dengan ready time ESTIMATED (rencana tentatif, "
+            f"truk baru boleh keluar gate setelah CONFIRMED): {estimated}",
+            "ML risiko telat (Gradient Boosting): " + (", ".join(f"{s}={p:.0%}" for s, p in top) if top else "-")],
             f"Rencana truk v{version}: {used} truk, {late} kontainer terlambat",
-            kpi={"trucks_used": used, "late_containers": late, "planned": len(all_trips)})
+            kpi={"trucks_used": used, "late_containers": late, "planned": len(all_trips),
+                 "high_risk_shipments": len(high)})
+        if high:
+            self.decide("EARLY_WARNING", "Model ML memprediksi peluang telat tinggi walau rencana optimizer tepat waktu",
+                        [f"{s}: P(telat)={p:.0%} (ambang {RISK_HIGH:.0%})" for s, p in sorted(high.items())]
+                        + ["Optimizer menganggap waktu tempuh & release pasti; ML memperhitungkan ketidakpastian"],
+                        f"Pantau ketat {sorted(high)} (siapkan truk cadangan / komunikasikan ke pelanggan)",
+                        human_required=True, kpi={"high_risk_shipments": len(high)})
         self.state = "idle"
         self.send_delivery_plans(version)
-        return {"plan_version": version, "late": late}
+        return {"plan_version": version, "late": late, "high_risk": sorted(high)}
+
+    def assess_risk(self, version: int, all_trips: list[dict], rows: list[dict], tt: dict) -> dict[str, float]:
+        """Prediksi P(telat) per shipment dari rencana aktif (ML), simpan ke tabel ShipmentRisk."""
+        if self.risk_model is None or not all_trips:
+            return {}
+        jobs = {r["JobId"]: {"shipment": r["ShipmentRef"], "dest": r["DestinationNode"],
+                             "deadline_h": tu.from_epoch(r["DeadlineEpoch"]), "ready_status": r["ReadyStatus"]}
+                for r in rows}
+        dests = {j["dest"] for j in jobs.values()}
+        free = vrp.travel_table(self.repo.free_graph(), dests)
+        feats = features_from_plan(all_trips, jobs, {d: tt[d]["minutes"] for d in dests if d in tt},
+                                   {d: free[d]["minutes"] for d in dests})
+        try:
+            risks = self.risk_model.predict_many(feats)
+        except Exception as exc:  # model gagal -> rencana tetap jalan, risiko dikosongkan
+            self.ctx.audit(self.name, "ML_ERROR", {"error": str(exc)})
+            return {}
+        for sid, p in risks.items():
+            self.repo.db.execute("INSERT OR REPLACE INTO ShipmentRisk VALUES (?,?,?,?,?)",
+                                 (version, sid, p, risk_level(p), json.dumps(feats[sid])))
+        return risks
 
     def delivery_summary(self, customer: str | None = None) -> list[dict]:
         rows = {r["JobId"]: r for r in self.repo.jobs()}
@@ -264,6 +321,32 @@ class FleetPlanningAgent(Agent):
                 s["status"] = "ON_TIME"
             s["late_h"] = round(max(0.0, (s["last_delivery_h"] or 0) - s["deadline_h"]), 2) if s["last_delivery_h"] else 0.0
         return sorted(out.values(), key=lambda x: x["shipment_id"])
+
+    def delivery_status_detail(self, customer: str | None = None) -> list[dict]:
+        """delivery_summary + status release kontainer + risiko ML (untuk API & dashboard).
+
+        Sengaja dipisah dari delivery_summary agar payload A2A ke ImportExport tidak berubah."""
+        out = self.delivery_summary(customer)
+        ready: dict[str, dict] = {}
+        for r in self.repo.jobs():
+            d = ready.setdefault(r["ShipmentRef"], {"confirmed": 0, "estimated": 0, "hold": 0})
+            if r["ReadyStatus"] == "HOLD":
+                d["hold"] += 1
+            elif r["ReadyStatus"] == "ESTIMATED":
+                d["estimated"] += 1
+            elif r["ReadyStatus"] == "CONFIRMED":
+                d["confirmed"] += 1
+        risks = self.repo.current_risks()
+        for s in out:
+            d = ready.get(s["shipment_id"], {})
+            s["confirmed_containers"] = d.get("confirmed", 0)
+            s["estimated_containers"] = d.get("estimated", 0)
+            s["hold_containers"] = d.get("hold", 0)
+            s["plan_basis"] = "TENTATIVE" if d.get("estimated") or d.get("hold") else "CONFIRMED"
+            r = risks.get(s["shipment_id"])
+            s["late_risk"] = r["LateRisk"] if r else None
+            s["risk_level"] = r["RiskLevel"] if r else "-"
+        return out
 
     def send_delivery_plans(self, version: int) -> None:
         summary = self.delivery_summary("PT ImportExport Corp")
@@ -395,9 +478,13 @@ class CommercialAgent(Agent):
                 self.reply(msg, "REFUSE", {"request_id": p["request_id"], "reason": "; ".join(reasoning) or "no capacity"})
                 return {"refused": True}
             self._save_quote(p["request_id"], "PT ImportExport Corp", "EXPRESS", {"proposals": proposals}, "PROPOSED")
+            limit = float(self.policy.get("subcon_human_approval_jt", 50))
+            big = [x["shipment_id"] for x in proposals if x["surcharge_total_jt"] > limit]
+            if big:
+                reasoning.append(f"Nilai subkon {big} > Rp{limit:.0f} jt: wajib persetujuan Logistics Manager")
             self.decide("QUOTE_EXPRESS", "CFP express dari ImportExport", reasoning,
                         f"PROPOSE express untuk {[x['shipment_id'] for x in proposals]}",
-                        conversation_id=msg.get("conversation_id"))
+                        conversation_id=msg.get("conversation_id"), human_required=bool(big))
             self.reply(msg, "PROPOSE", {"request_id": p["request_id"], "proposals": proposals})
             return {"proposed": len(proposals)}
         if mt == "ACCEPT":
