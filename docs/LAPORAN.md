@@ -430,7 +430,7 @@ opsi C (objektif global terbaik) — mekanisme mediasi menjaga kualitas keputusa
 | **S6 · collaborative** | **308,9** | 0,50 | 6,61 | **100%** | **0** | 0 |
 | S7 · static | 875,6 | 2,25 | 9,27 | 65,2% | 275,1 | 2 |
 | S7 · local | 1.024,0 | 1,50 | 7,72 | 71,7% | 504,3 | 2 |
-| **S7 · collaborative** | **583,4** | **1,08** | 8,85 | 67,4% | **85,4** | 2 |
+| **S7 · collaborative** | **583,4** | **1,08** | 8,85 | 67,4% | **85,4** | **1** |
 
 **Interpretasi**
 * **Keputusan berubah secara terukur** saat lingkungan berubah: versi rencana dermaga/truk bertambah, kapal pindah dermaga, kontrak express dibuat — lihat tab *KPI & Evaluasi* dan *Decision Trace*.

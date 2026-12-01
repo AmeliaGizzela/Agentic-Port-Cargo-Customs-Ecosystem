@@ -170,6 +170,7 @@ Tugas khusus:
 *Perlu ditindaklanjuti PIC lain (efek Tahap 1 / temuan)*
 - **Customs (Mas Iko):** toggle auto_officer di `app_customs.py` masih hanya untuk "Supervisor", yang sekarang tidak ada lagi → pindahkan ke Customs Officer. `risk_agent` masih mengirim skor anomali + rule hits ke decision trace global, padahal `data_minimization` di governance Customs melarangnya → pertimbangkan `share=False` atau ringkas reasoning-nya.
 - **ImportExport (Adit):** `governance.json` masih menyebut persetujuan "Procurement Manager".
+- **SmartPort (Jovi):** `governance.json` SmartPort mewajibkan persetujuan Port Planner untuk rencana sandar yang memindahkan > 3 kapal, tetapi `publish()` di `enterprises/smartport/agents.py` (±baris 312) langsung menerbitkan rencana dan hanya memberi tanda `human_required`. Tegakkan (tahan rencana sampai disetujui) atau ubah kalimat di governance agar sesuai perilaku kode.
 - **Semua:** skrip/tool yang memanggil endpoint kendali Control Center sekarang wajib header `X-API-Key: cc-demo-key`.
 
 #### 2. 🚢 OceanLine — _(isi nama)_
@@ -415,9 +416,9 @@ merge dan memastikan layer AIS + peta street/satelit tetap jalan dua-duanya.
 - [ ] Jalankan ulang semua test setelah merge — _(PIC)_
 
 **Dokumen & slide**
-- [ ] Jumlah test sekarang **18** (12 unit + 6 integrasi; ada test AIS & test endpoint Control Center). `LAPORAN.md` dan `CATATAN_PRESENTASI.md` sudah diperbarui di branch `revisi/control-center`; **slide & screenshot hasil test masih menulis "16 passed"** — _(PIC)_
+- [x] Jumlah test sekarang **18** (12 unit + 6 integrasi; ada test AIS & test endpoint Control Center). `LAPORAN.md`, `CATATAN_PRESENTASI.md`, dan slide 26 sudah diperbarui (branch `revisi/control-center`). Screenshot terminal "18 passed" untuk cadangan demo tetap diambil H-1 (lihat CATATAN_PRESENTASI bagian 2) — Kak Syakira
 - [ ] Kalau peta street/satelit di-merge, tambahkan screenshot baru OceanLine di `docs/screenshots/` — _(PIC)_
-- [ ] Cek ulang slide sesuai angka terbaru di `results/evaluation_summary.md` — _(PIC)_
+- [x] Cek ulang slide sesuai angka terbaru di `results/evaluation_summary.md` — semua angka di slide 3, 19, 24, 25, 28 dan kedua grafik (J per skenario, MAE ETA) cocok dengan `results/` & metrik model. Ditemukan & diperbaiki 1 salah ketik di `docs/LAPORAN.md` (S7 collaborative telat berangkat 2 → **1**) — Kak Syakira
 
 **Persiapan presentasi** (detail di `CATATAN_PRESENTASI.md` bagian 2)
 - [ ] Tentukan laptop untuk demo dan install semua dependency di sana (H-1) — _(PIC)_
@@ -464,3 +465,4 @@ merge dan memastikan layer AIS + peta street/satelit tetap jalan dua-duanya.
 | 01/12/2026 | _(isi)_ | Draft awal catatan projek dibuat |
 | 01/12/2026 | _(isi)_ | Tambah pembagian revisi per dashboard (bagian 3.1–3.6) |
 | 01/12/2026 | Kak Syakira (Control Center) | Revisi Control Center + Tahap 1 role tunggal: centang tugas & isi catatan revisi (3.4 no. 1), role di bagian 5, jumlah test 18, urutan pesan S1 di 3.5 |
+| 01/12/2026 | Kak Syakira (Control Center) | To-do bagian 8: slide 26 jadi "18 passed", angka slide dicek terhadap `results/`, catatan untuk PIC SmartPort |
