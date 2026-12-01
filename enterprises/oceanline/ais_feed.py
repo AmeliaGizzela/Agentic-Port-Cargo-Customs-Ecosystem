@@ -12,6 +12,7 @@ Tanpa kunci, umpan nonaktif dan endpoint /api/v1/ais/live mengembalikan status "
 from __future__ import annotations
 
 import json
+import logging
 import os
 import threading
 import time
@@ -122,6 +123,9 @@ class AisFeed:
     def _run(self) -> None:
         from websockets.sync.client import connect
 
+        # Thread keepalive websockets mencatat Traceback ERROR saat koneksi diputus server (ping timeout);
+        # kondisi itu sudah ditangani loop reconnect di bawah, jadi cukup disimpan di self.last_error.
+        logging.getLogger("websockets").setLevel(logging.CRITICAL)
         backoff = 2.0
         while not self._stop.is_set():
             try:
