@@ -11,6 +11,7 @@
     "kontrak": ["control_center"],
     "status_pengiriman": ["control_center", "globalcargo", "smartport"],
     "kpi": ["control_center"],
+    "tindakan_petugas": [],
     "tool:get_document_readiness": ["customs", "smartport", "control_center"]
   },
   "data_minimization": [
@@ -21,9 +22,14 @@
   "decision_policy": {
     "max_standard_trip_price_jt": 4.0,
     "express_requires_benefit_ratio": 1.2,
+    "express_human_approval_above_jt": 50.0,
+    "min_doc_confidence": 0.5,
     "auto_submit_declaration": true
   },
-  "human_approval_required": ["Biaya express > Rp 50 juta per shipment (Procurement Manager)",
+  "human_approval_required": ["Biaya express > Rp 50 juta per shipment (Trade Officer)",
+                              "Pengajuan PIB bila auto_submit_declaration dimatikan (Trade Officer)",
                               "Koreksi nilai pabean atas permintaan Bea Cukai"],
-  "ai_limits": ["Agen tidak memalsukan / mengubah isi dokumen; hanya mengklasifikasi, mengekstrak, dan memvalidasi"]
+  "ai_limits": ["Agen tidak memalsukan / mengubah isi dokumen; hanya mengklasifikasi, mengekstrak, dan memvalidasi",
+                "Agen tidak menyetujui sendiri biaya express di atas batas otonomi; proposal ditahan sampai diputuskan Trade Officer",
+                "Dokumen dengan keyakinan klasifikasi di bawah ambang diberi label TIDAK_DIKENALI dan tidak dihitung sebagai dokumen wajib"]
 }

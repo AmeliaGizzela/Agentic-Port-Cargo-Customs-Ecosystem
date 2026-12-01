@@ -236,18 +236,44 @@ Tugas khusus:
 
 | | |
 |---|---|
-| Tab dashboard | Ringkasan · Pengiriman & Kesiapan Dokumen · Analisis Dokumen (NLP) · Model NLP · Data Mentah (XML) · … |
-| Endpoint yang dipanggil dashboard | `/api/xml/pesanan` `/api/xml/pengiriman` `/api/xml/dokumen` `/api/xml/kesiapan` `/api/xml/dokumen/analisis` `/api/xml/model` `/api/xml/kontrak` `/api/xml/pemberitahuan-impor` `/api/xml/shared/status-pengiriman` `/api/xml/kpi` |
-| Format khusus | Semua API **XML** berbahasa Indonesia → diparse lewat fungsi `xml()` di dashboard (baris ±28) |
+| Tab dashboard | Ringkasan · Pengiriman & Kesiapan Dokumen · Analisis Dokumen (NLP) · Model NLP · Kontrak, PIB & Persetujuan · Agen & Pesan · Data Explorer (XML) · Audit & Governance |
+| Endpoint yang dipanggil dashboard | `/api/xml/pesanan` `/api/xml/pengiriman` `/api/xml/dokumen` `/api/xml/dokumen/teks` `/api/xml/kesiapan` `/api/xml/dokumen/analisis` `/api/xml/model` `/api/xml/kontrak` `/api/xml/kontrak/tender-ulang` `/api/xml/pemberitahuan-impor` `/api/xml/pemberitahuan-impor/ajukan` `/api/xml/ekspres/persetujuan` `/api/xml/ekspres/keputusan` `/api/xml/shared/status-pengiriman` `/api/xml/kpi` |
+| Format khusus | Semua API **XML** berbahasa Indonesia → diparse lewat fungsi `xml()` / `parse()` di dashboard |
 | Role sekarang → jadi | Trade Officer, Procurement Manager, Viewer → **Trade Officer** |
 
 Tugas khusus:
-- [ ] Cek fungsi `xml()` tidak crash kalau XML kosong atau server mati.
-- [ ] Tab Analisis Dokumen: tes upload/tempel teks dokumen (`POST /api/xml/dokumen/analisis`) dengan dokumen rusak/acak.
-- [ ] Route `/api/xml/dokumen/teks` ada di server tapi belum dipakai dashboard. Pakai (mis. untuk lihat isi dokumen) atau hapus.
-- [ ] Jalankan S2 (dokumen susulan), pastikan SHP-003 berubah dari INCOMPLETE ke COMPLETE di dashboard.
+- [x] Cek fungsi `xml()` tidak crash kalau XML kosong atau server mati.
+- [x] Tab Analisis Dokumen: tes upload/tempel teks dokumen (`POST /api/xml/dokumen/analisis`) dengan dokumen rusak/acak.
+- [x] Route `/api/xml/dokumen/teks` ada di server tapi belum dipakai dashboard. Pakai (mis. untuk lihat isi dokumen) atau hapus. → **dipakai** (lihat isi dokumen di tab Kesiapan).
+- [x] Jalankan S2 (dokumen susulan), pastikan SHP-003 berubah dari INCOMPLETE ke COMPLETE di dashboard.
 
-**Catatan revisi:** _(isi)_
+**Catatan revisi** (branch `revisi/importexport`, hanya mengubah `enterprises/importexport/*`, `dashboards/app_importexport.py`, dan menambah 2 file test):
+
+Bug yang diperbaiki
+- **500 saat server baru dinyalakan** (sama dengan temuan Jovi di SmartPort): `reset()` waktu startup ikut menghapus tabel `log_audit`, jadi `/audit`, semua penolakan governance, tool MCP, dan keputusan agen pertama gagal `no such table`. Sekarang governance membalas `403/401` dengan benar.
+- **Analisis dokumen crash** untuk teks rusak (`Quantity: ,` → `ValueError`), byte bukan UTF-8 (500), body kosong (422 tidak jelas). Sekarang: `422` teks kosong, `413` di atas 200 KB, teks acak diberi label `TIDAK_DIKENALI` (keyakinan < 50%).
+- **Agen crash pada pesan tak terduga** (ID pengiriman tidak dikenal, field hilang) sehingga pesan berstatus `FAILED`. Sekarang ditolak rapi (audit `PESAN_DITOLAK` / `DATA_DILEWATI`), item yang valid di pesan yang sama tetap diproses.
+- **Proposal express/trucking tanpa CFP ikut diterima** (siapa pun yang mengirim `PROPOSE` bisa membuat kontrak). Sekarang `request_id` harus cocok dengan CFP kita yang masih terbuka.
+- **Governance dilanggar**: surcharge express > Rp50 jt hanya ditandai "butuh manusia" tapi tetap di-ACCEPT agen. Sekarang ditahan sampai **Trade Officer** memutuskan di tab *Kontrak, PIB & Persetujuan*.
+- Status PIB tidak pernah berubah dari `TERKIRIM`; sekarang mengikuti Customs (`DITERIMA_BEA_CUKAI` → `RILIS` / `DITAHAN`).
+- Penawaran trucking di atas batas harga membuat pengiriman menggantung di `CFP_DIKIRIM` dan tetap dibalas `ACCEPT` kosong; sekarang `PENAWARAN_DITOLAK` + balasan `REJECT`, dan Trade Officer bisa **minta penawaran ulang** dari dashboard.
+- Kalau message bus mati saat PIB / CFP / `ACCEPT` dikirim, catatan lokal dibatalkan (tidak lagi tercatat "terkirim" padahal mitra tidak tahu). PIB yang ternyata sampai dipulihkan dari tanggapan Customs, jadi tidak diajukan dua kali.
+- Angka ekstrem di payload (mis. `eta_h: 1e9`, `containers: "enam"`) tidak lagi menjatuhkan seluruh pesan.
+- Kebijakan `auto_submit_declaration` tidak pernah dibaca kode; sekarang dihormati (kalau `false`, PIB diajukan manual oleh Trade Officer).
+- `/api/xml/dokumen/teks` (isi dokumen lengkap) bisa dibaca Control Center tetapi tidak oleh Customs, terbalik dari aturan *data minimization*; sekarang hanya pemilik + Customs.
+- Tool MCP `get_document_readiness` 500 kalau diberi argumen asing; respons XML kini selalu UTF-8 eksplisit dan bebas karakter kontrol.
+- Dashboard: tidak crash saat server mati / XML kosong, tab Kesiapan & Kontrak ikut auto-refresh.
+
+Yang perlu diketahui PIC lain
+- **Amar (GlobalCargo):** kalau semua penawaran trucking terlalu mahal, ImportExport sekarang mengirim `REJECT` (bukan `ACCEPT` dengan daftar kosong). `ACCEPT` express bisa datang belakangan (setelah keputusan Trade Officer) dengan `request_id` yang sama. Catatan untuk sisi GlobalCargo: `on_express_request` (ACCEPT) menambah truk subkon tanpa mengecek ulang `subcon_pool_size`, jadi `ACCEPT` yang terlambat bisa melebihi pool kalau di antaranya ada CFP express lain. Hanya terjadi kalau batas otonomi diturunkan lewat override kebijakan.
+- **Mas Iko (Customs):** tidak ada perubahan format `customs_declaration`. Customs sekarang boleh membaca `/api/xml/dokumen/teks`.
+- **Kak Syakira (Control Center):** tidak ada file bersama yang diubah. KPI XML mendapat satu kolom baru `menunggu_persetujuan_ekspres`. Dashboard ImportExport mengirim header role dari login, jadi setelah Tahap 1 (role tunggal) tetap jalan.
+- Hasil evaluasi **tidak berubah** (J dan jumlah pesan 27 run sama dengan `results/evaluation_results.csv`).
+
+Test
+- `tests/test_importexport.py` (tanpa server) dan `tests/test_integration_importexport.py` (butuh `python run_all.py --no-dash`; mencakup Control Center ↔ ImportExport: registry, governance, KPI/schema mapping, event S2, MCP, persetujuan express, tender ulang). Total test sekarang **93** (17 lama + 76 baru), semua lulus.
+
+Belum dikerjakan: screenshot baru `docs/screenshots/4x_importexport_*.png` (tampilan tab berubah).
 
 #### 6. 🛃 Customs — Mas Iko
 
@@ -474,3 +500,4 @@ merge dan memastikan layer AIS + peta street/satelit tetap jalan dua-duanya.
 | 01/12/2026 | _(isi)_ | Tambah pembagian revisi per dashboard (bagian 3.1–3.6) |
 | 01/12/2026 | Amar | Catatan revisi GlobalCargo (bagian 3.4 no. 4) + baris GlobalCargo di bagian 5 |
 | 01/12/2026 | Kak Syakira (Control Center) | Revisi Control Center + Tahap 1 role tunggal: centang tugas & isi catatan revisi (3.4 no. 1), role di bagian 5, jumlah test 18, urutan pesan S1 di 3.5 |
+| 01/12/2026 | Adit | Isi catatan revisi ImportExport (bagian 3.4 nomor 5) |
