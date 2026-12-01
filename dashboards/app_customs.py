@@ -18,7 +18,8 @@ if not user:
     st.info("Silakan masuk melalui panel kiri (login simulasi). Role 'Customs Officer' dapat memberi keputusan.")
     st.stop()
 refresh = ui.auto_refresh_toggle("rf_cu")
-can_decide = user["role"] in ("Customs Officer", "Supervisor")
+OFFICER_ROLE = "Customs Officer"
+can_decide = user["role"] == OFFICER_ROLE
 LANE = {"GREEN": "🟢 HIJAU", "YELLOW": "🟡 KUNING", "RED": "🔴 MERAH", None: "-"}
 
 tabs = st.tabs(["✋ Antrian Petugas", "📋 Deklarasi", "🧠 Model Risiko", "📜 Aturan Kebijakan", "🤖 Agen & Pesan",
@@ -28,10 +29,10 @@ with st.sidebar:
     cfg = ui.get(EID, "/admin/config", quiet=True) or {}
     st.markdown("**Mode petugas**")
     auto = st.toggle("Proxy petugas tersimulasi (auto_officer)", value=bool(cfg.get("auto_officer")),
-                     disabled=user["role"] != "Supervisor",
-                     help="Hanya Supervisor. Jika aktif, keputusan dicatat sebagai keputusan manusia TERSIMULASI "
+                     disabled=not can_decide,
+                     help="Hanya Customs Officer. Jika aktif, keputusan dicatat sebagai keputusan manusia TERSIMULASI "
                           "(untuk evaluasi KPI). AI tetap tidak pernah menyetujui sendiri.")
-    if auto != bool(cfg.get("auto_officer")) and user["role"] == "Supervisor":
+    if auto != bool(cfg.get("auto_officer")) and can_decide:
         ui.post(EID, "/admin/config", {"auto_officer": auto})
         st.rerun()
 
@@ -56,7 +57,7 @@ def queue():
         st.success("Tidak ada deklarasi yang menunggu keputusan.")
         return
     if not can_decide:
-        st.warning(f"Role {user['role']} hanya dapat melihat. Keputusan hanya oleh Customs Officer / Supervisor.")
+        st.warning(f"Role {user['role']} hanya dapat melihat. Keputusan hanya oleh Customs Officer.")
     for d in q["queue"]:
         a = d.get("latest_assessment") or {}
         with st.container(border=True):

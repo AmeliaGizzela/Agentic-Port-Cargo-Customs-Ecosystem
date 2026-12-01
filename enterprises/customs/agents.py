@@ -15,6 +15,9 @@ from common.config import DATA_DIR
 from common.enterprise_base import mcp_call
 from enterprises.customs.risk_model import LANE_HOURS, RiskModel
 
+# Satu-satunya role yang boleh memutuskan release/hold/tolak (role tunggal per dashboard, common/config.py).
+OFFICER_ROLE = "Customs Officer"
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS declarations(declaration_no TEXT PRIMARY KEY, shipment_ref TEXT, importer TEXT, hs_code TEXT,
   description TEXT, origin_country TEXT, quantity INTEGER, gross_weight_kg REAL, customs_value_usd REAL, containers INTEGER,
@@ -131,8 +134,8 @@ class OfficerDesk:
 
     def decide(self, declaration_no: str, decision: str, officer: str, role: str, notes: str = "",
                final_lane: str | None = None, simulated: bool = False) -> dict:
-        if role not in ("Customs Officer", "Supervisor"):
-            raise PermissionError("Hanya role Customs Officer / Supervisor yang boleh memutuskan")
+        if role != OFFICER_ROLE:  # syarat "AI tidak pernah merilis sendiri": tanpa role petugas -> HTTP 403
+            raise PermissionError(f"Hanya role {OFFICER_ROLE} yang boleh memutuskan")
         d = self.repo.declaration(declaration_no)
         if d is None:
             raise KeyError(declaration_no)
@@ -174,7 +177,7 @@ class OfficerDesk:
         notes = {"GREEN": "Dokumen sesuai - SPPB terbit",
                  "YELLOW": "Penelitian dokumen selesai - SPPB terbit",
                  "RED": "Pemeriksaan fisik selesai; nilai pabean dikoreksi (SPTNP) - SPPB terbit"}[lane]
-        return self.decide(declaration_no, "APPROVE", "SIM-OFFICER-01", "Customs Officer", notes, lane, simulated=True)
+        return self.decide(declaration_no, "APPROVE", "SIM-OFFICER-01", OFFICER_ROLE, notes, lane, simulated=True)
 
 
 class RiskAgent(Agent):
@@ -257,8 +260,8 @@ class RiskAgent(Agent):
                     human_required=bool(escalated))
         if self.ctx.config.get("auto_officer"):
             for no in escalated:
-                self.desk.decide(no, "HOLD", "SIM-OFFICER-01", "Customs Officer", "Hold berdasarkan NHI", "RED",
+                self.desk.decide(no, "HOLD", "SIM-OFFICER-01", OFFICER_ROLE, "Hold berdasarkan NHI", "RED",
                                  simulated=True)
-                self.desk.decide(no, "APPROVE", "SIM-OFFICER-01", "Customs Officer",
+                self.desk.decide(no, "APPROVE", "SIM-OFFICER-01", OFFICER_ROLE,
                                  "Pemeriksaan fisik ulang selesai - release", "RED", simulated=True)
         return {"escalated": escalated}
