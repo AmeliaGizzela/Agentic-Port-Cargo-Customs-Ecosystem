@@ -8,6 +8,7 @@ Semua panggilan ke API OceanLine memakai kunci OceanLine sendiri (pemilik selalu
 Kunci perusahaan lain hanya dipakai di tab Untuk Teknisi > Manifest untuk mendemonstrasikan kebijakan akses.
 """
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -212,7 +213,7 @@ def card_kapal(v: dict, now_h: float | None) -> str:
 def kosong(apa: str, skenario: str = "S1 – Cuaca buruk") -> None:
     ui.empty(f"<b>{apa}</b><br>Data muncul setelah ada kejadian di simulasi:<br>"
              f"1. Buka <a href='{dash_url('control_center')}' target='_blank'>Control Center</a> lalu masuk.<br>"
-             f"2. Pilih tab <b>Skenario &amp; Lingkungan</b>, pilih skenario <b>{skenario}</b>.<br>"
+             f"2. Pilih tab <b>Jalankan Skenario</b>, pilih skenario <b>{skenario}</b>.<br>"
              f"3. Klik <b>Reset &amp; jalankan skenario</b>, lalu kembali ke halaman ini.")
 
 
@@ -555,8 +556,11 @@ def keputusan_karyawan(neg: dict, vessel_names: dict) -> None:
        f"<b>{rp(-pend['aspiration'])}</b>.</div>")
     md(f"<div class='ol-cards'>{''.join(kartu_opsi(o, offer, rec, vessel_names) for o in pend['options'])}</div>")
     act = "terima" if rec["action"] == "ACCEPT" else "tawar balik minta"
+    sisa = pend.get("deadlineEpoch", 0) - time.time()
+    batas = (f" Kalau tidak diputuskan dalam <b>±{max(0, int(sisa))} detik</b>, agen AI akan mengambil alih sesuai "
+             "saran ini." if pend.get("deadlineEpoch") else "")
     md(ui.ai_box(f"<b>AI menyarankan: {act} opsi {esc(rec['option'])}.</b> {esc(rec['reason'])} "
-                 "Keputusan tetap di tangan kamu."))
+                 f"Keputusan tetap di tangan kamu.{batas}"))
     note = st.text_input("Pesan untuk SmartPort (opsional)", key=f"note_{neg['negId']}_{pend['round']}",
                          placeholder="mis. Kapal kami membawa kontainer prioritas untuk pabrik")
     others = [o["optionId"] for o in pend["options"] if o["optionId"] != offer]
@@ -590,7 +594,9 @@ def cerita(neg: dict) -> str:
         last = i == len(rounds) - 1
         bubble("left", "⚓", f"SmartPort · ronde {r['round']}", f"Kami tawarkan jadwal <b>opsi {offer}</b>.")
         resp = r.get("response")
-        who = "OceanLine · keputusan kamu 👤" if r.get("decidedBy") == "HUMAN" else "OceanLine · agen AI 🤖"
+        who = {"HUMAN": "OceanLine · keputusan kamu 👤",
+               "AI_TIMEOUT": "OceanLine · agen AI 🤖 (kamu tidak memutuskan tepat waktu)"}.get(
+            r.get("decidedBy"), "OceanLine · agen AI 🤖")
         if resp:
             opt = resp["option"]
             extra = f"<br><i>“{esc(resp['note'])}”</i>" if resp.get("note") else ""
@@ -627,9 +633,11 @@ def tahap_negosiasi(neg: dict) -> str:
     """Stepper proses negosiasi (pola yang sama dengan alur deklarasi di Customs)."""
     rounds = neg.get("rounds") or []
     last = rounds[-1] if rounds else {}
-    oleh = {"HUMAN": "diputuskan kamu", "AI": "diputuskan agen AI"}.get(last.get("decidedBy"), "")
+    oleh = {"HUMAN": "diputuskan kamu", "AI": "diputuskan agen AI",
+            "AI_TIMEOUT": "AI ambil alih (waktu habis)"}.get(last.get("decidedBy"), "")
     cur = {"OPEN": 1, "WAITING_HUMAN": 2, "COUNTERED": 3, "ACCEPTED_BY_OL": 3, "AGREED": 5}.get(neg.get("status"), 1)
-    ronde = f"ronde {last.get('round')} dari 3" if last else ""
+    pol_max = (neg.get("pending") or {}).get("maxRounds", 3)
+    ronde = f"ronde {last.get('round')} dari {pol_max}" if last else ""
     return ui.stepper([
         ("Kapal telat", "", "perkiraan tiba berubah"),
         ("SmartPort menawarkan", ronde, f"opsi {last['offer']}" if last else ""),
@@ -659,7 +667,7 @@ def jadwal_sandar():
                 st.rerun()
         if manual:
             st.caption(f"Untuk memancing tawaran baru: buka [Control Center]({dash_url('control_center')}) → "
-                       "Skenario & Lingkungan → pilih **S1 – Cuaca buruk** → Reset & jalankan. Lalu nyalakan "
+                       "Jalankan Skenario → pilih **S1 – Cuaca buruk** → Reset & jalankan. Lalu nyalakan "
                        "**Auto-refresh** di panel kiri supaya tawaran muncul sendiri.")
     if st.session_state.get("ol_last_decision"):
         banner("ok", st.session_state.pop("ol_last_decision"),
@@ -722,7 +730,7 @@ def jadwal_sandar():
                            "diterima (makin longgar tiap ronde).", help=ISTILAH["aspirasi"])
             with st.expander("Detail angka per ronde"):
                 st.dataframe(pd.DataFrame([{"Ronde": r["round"], "Tawaran terminal": f"Opsi {r['offer']}",
-                                            "Diputuskan oleh": {"HUMAN": "Karyawan", "AI": "Agen AI"}.get(
+                                            "Diputuskan oleh": {"HUMAN": "Karyawan", "AI": "Agen AI", "AI_TIMEOUT": "Agen AI (waktu habis)"}.get(
                                                 r.get("decidedBy"), "-"),
                                             "Batas diterima": rp(-r["aspiration"]),
                                             **{f"Rugi opsi {k_}": rp(-x) for k_, x in r["utilities"].items()}}

@@ -9,6 +9,7 @@
     "dokumen": ["customs"],
     "analisis": ["control_center"],
     "kontrak": ["control_center"],
+    "permintaan_dokumen": ["control_center"],
     "status_pengiriman": ["control_center", "globalcargo", "smartport"],
     "kpi": ["control_center"],
     "tindakan_petugas": [],

@@ -178,6 +178,13 @@ def model(consumer: str = Depends(make_guard(ctx, "analisis"))):
     return to_xml("MetrikModel", "Model", [m], {"akurasi": m.get("accuracy")})
 
 
+@app.get("/api/xml/permintaan-dokumen", tags=["native"])
+def permintaan_dokumen(consumer: str = Depends(make_guard(ctx, "permintaan_dokumen"))):
+    """Permintaan kelengkapan dokumen dari Bea Cukai (A2A REQUEST document_request)."""
+    return to_xml("DaftarPermintaanDokumen", "Permintaan",
+                  db.query("SELECT * FROM permintaan_dokumen ORDER BY id DESC"))
+
+
 @app.get("/api/xml/kontrak", tags=["native"])
 def kontrak(consumer: str = Depends(make_guard(ctx, "kontrak"))):
     return to_xml("DaftarKontrakAngkutan", "Kontrak", db.query("SELECT * FROM kontrak_angkutan ORDER BY id_kontrak"))

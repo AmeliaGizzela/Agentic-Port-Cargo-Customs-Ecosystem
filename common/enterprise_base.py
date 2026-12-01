@@ -131,8 +131,15 @@ a{{color:{color}}}.card{{background:#fff;border:1px solid #dde1e7;border-radius:
                 ctx.audit(agent.name, "ERROR", {"error": str(exc), "trace": traceback.format_exc()[-1500:]})
                 return {"status": "error", "agent": agent.address, "error": str(exc)}
 
+    def _owner_or_cc(x_api_key: str | None) -> None:
+        """Status agen & konfigurasi memuat beliefs internal (mis. utilitas) -> hanya pemilik / Control Center."""
+        consumer = consumer_from_key(x_api_key)
+        if consumer not in ("control_center", ctx.eid):
+            raise HTTPException(403, "Hanya pemilik atau Control Center yang boleh melihat status internal agen")
+
     @app.get("/agents/status")
-    def agents_status():
+    def agents_status(x_api_key: str | None = Header(default=None)):
+        _owner_or_cc(x_api_key)
         return {"enterprise": ctx.eid, "agents": [a.status() for a in agents], "config": ctx.config}
 
     @app.get("/audit")
@@ -140,7 +147,8 @@ a{{color:{color}}}.card{{background:#fff;border:1px solid #dde1e7;border-radius:
         return {"enterprise": ctx.eid, "chain": ctx.verify_audit_chain(), "entries": ctx.get_audit(limit)}
 
     @app.get("/admin/config")
-    def get_config():
+    def get_config(x_api_key: str | None = Header(default=None)):
+        _owner_or_cc(x_api_key)
         return ctx.config
 
     @app.post("/admin/config")

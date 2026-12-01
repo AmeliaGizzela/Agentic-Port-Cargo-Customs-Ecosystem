@@ -118,6 +118,11 @@ def main() -> None:
     ap.add_argument("--scenarios", nargs="*", default=list(SCENARIOS))
     ap.add_argument("--strategies", nargs="*", default=["static", "local", "collaborative"])
     args = ap.parse_args()
+    # Evaluasi KPI memakai agen AI penuh: pastikan mode "Saya yang memutuskan" OceanLine mati, supaya tidak ada
+    # tawaran yang menunggu karyawan (hasil 27 run harus sebanding dan dapat diulang).
+    r = requests.post(f"{api_url('oceanline')}/api/v1/negotiationMode", json={"manual": False},
+                      headers={"X-API-Key": API_KEYS["oceanline"]}, timeout=30)
+    r.raise_for_status()
     rows = []
     for sc in args.scenarios:
         for st in args.strategies:

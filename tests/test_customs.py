@@ -161,6 +161,10 @@ def test_document_request_only_with_human_officer():
     assert len(doc) == 1 and doc[0]["message_type"] == "REQUEST" and doc[0]["status"] == "DELIVERED"
     assert doc[0]["receiver"] == "importexport.document_agent"
     assert "anomaly" not in str(doc[0]["payload"]) and "rule" not in str(doc[0]["payload"])   # data minimization
+    # ImportExport benar-benar memproses permintaan (dulu diabaikan diam-diam karena tidak ada handler)
+    xml = requests.get(f"{api_url('importexport')}/api/xml/permintaan-dokumen",
+                       headers={"X-API-Key": API_KEYS["importexport"]}, timeout=10).text
+    assert "SHP-005" in xml and "<status>BARU</status>" in xml
     # mode evaluasi (proxy petugas) -> tidak ada pesan tambahan, hasil 27 run tidak berubah
     _run_s0(auto_officer=True)
     _idle()

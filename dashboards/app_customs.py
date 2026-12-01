@@ -151,7 +151,7 @@ def kpis(items: list[tuple]) -> None:
 def kosong(apa: str) -> None:
     ui.empty(f"<b>{apa}</b><br>Deklarasi masuk setelah ada skenario di simulasi:<br>"
              f"1. Buka <a href='{dash_url('control_center')}' target='_blank'>Control Center</a>, tab "
-             f"<b>Skenario &amp; Lingkungan</b>.<br>2. Matikan <b>Keputusan Bea Cukai otomatis</b> agar petugas yang "
+             f"<b>Jalankan Skenario</b>.<br>2. Matikan <b>Keputusan Bea Cukai otomatis</b> agar petugas yang "
              f"memutuskan, pilih <b>S0 – Kondisi normal</b>, klik <b>Reset &amp; jalankan skenario</b>.<br>"
              f"3. Kembali ke halaman ini.")
 

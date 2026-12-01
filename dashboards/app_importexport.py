@@ -42,7 +42,9 @@ PABEAN = {"BELUM_DIAJUKAN": ("Belum diajukan", "gray"), "DIAJUKAN": ("Diajukan, 
 ANGKUT = {"BELUM_DIKONTRAK": ("Belum ada truk", "gray"), "CFP_DIKIRIM": ("Mencari truk (minta penawaran)", "blue"),
           "PENAWARAN_DITOLAK": ("Penawaran truk ditolak", "red"), "DIKONTRAK": ("Truk sudah dipesan", "blue"),
           "ON_TIME": ("Truk dijadwalkan, tepat waktu", "green"), "AT_RISK": ("Berisiko telat", "yellow"),
-          "LATE": ("Telat", "red"), "TERKIRIM": ("Sudah tiba di gudang", "green")}
+          "LATE": ("Telat", "red"), "TERKIRIM": ("Sudah tiba di gudang", "green"),
+          "MENUNGGU_DOKUMEN": ("Jadwal truk sementara: dokumen/PIB belum diajukan", "yellow"),
+          "WAITING_RELEASE": ("Menunggu rilis Bea Cukai", "yellow")}
 JALUR = {"GREEN": ("HIJAU", "green"), "YELLOW": ("KUNING", "yellow"), "RED": ("MERAH", "red")}
 JENIS_DOK = {"INVOICE": "Invoice (tagihan)", "PACKING_LIST": "Packing list (daftar isi kemasan)",
              "BILL_OF_LADING": "Bill of Lading (surat muatan kapal)", "CERT_ORIGIN": "Surat keterangan asal barang",
@@ -159,7 +161,7 @@ def table(rows: list[dict], columns: dict[str, str] | None = None, empty: str = 
 def kosong(apa: str) -> None:
     ui.empty(f"<b>{apa}</b><br>Data muncul setelah ada kejadian di simulasi:<br>"
              f"1. Buka <a href='{dash_url('control_center')}' target='_blank'>Control Center</a> lalu masuk.<br>"
-             "2. Pilih tab <b>Skenario &amp; Lingkungan</b>, pilih skenario (mis. <b>S0 – Kondisi normal</b>).<br>"
+             "2. Pilih tab <b>Jalankan Skenario</b>, pilih skenario (mis. <b>S0 – Kondisi normal</b>).<br>"
              "3. Klik <b>Reset &amp; jalankan skenario</b>, lalu kembali ke halaman ini.")
 
 
@@ -310,6 +312,17 @@ def readiness():
             "AI membaca tiap dokumen, lalu 7 aturan (R1–R7) mengecek kelengkapan dan kecocokannya.",
             "pilih pengiriman untuk melihat tahap alurnya, aturan mana yang lolos (✓) atau gagal (✗), dokumen apa "
             "yang masih kurang, dan hasil bacaan AI untuk tiap dokumen.")
+    _, reqs = xml("/api/xml/permintaan-dokumen", quiet=True)
+    for q in [q for q in reqs if q.get("status") == "BARU"]:
+        docs = jval(q.get("dokumen"), [])
+        daftar = "; ".join(f"<b>{ui.esc(jenis(d.get('document', '')) if isinstance(d, dict) else d)}</b>"
+                           f"{(' – ' + ui.esc(d.get('reason', ''))) if isinstance(d, dict) and d.get('reason') else ''}"
+                           for d in docs) or "-"
+        saran = jval(q.get("cara_menyelesaikan"), [])
+        ui.banner("warn", f"Bea Cukai meminta dokumen untuk {ui.esc(q.get('id_pengiriman'))}"
+                          f" ({ui.esc(q.get('nomor_aju') or '-')})",
+                  f"Yang diminta: {daftar}." + (f" Saran: {ui.esc('; '.join(saran))}." if saran else "")
+                  + " Lengkapi dokumennya; status &amp; jalur deklarasi tidak berubah karena permintaan ini.")
     _, ready = xml("/api/xml/kesiapan")
     if not ready:
         kosong("Data kesiapan dokumen belum tersedia.")

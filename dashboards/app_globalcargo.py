@@ -115,7 +115,7 @@ def basis(s: dict) -> tuple[str, str]:
 def kosong(apa: str) -> None:
     ui.empty(f"<b>{apa}</b><br>Data muncul setelah ada kejadian di simulasi:<br>"
              f"1. Buka <a href='{dash_url('control_center')}' target='_blank'>Control Center</a> lalu masuk.<br>"
-             f"2. Pilih tab <b>Skenario &amp; Lingkungan</b>, pilih skenario (mis. <b>S1</b>).<br>"
+             f"2. Pilih tab <b>Jalankan Skenario</b>, pilih skenario (mis. <b>S1</b>).<br>"
              f"3. Klik <b>Reset &amp; jalankan skenario</b>, lalu kembali ke halaman ini.")
 
 

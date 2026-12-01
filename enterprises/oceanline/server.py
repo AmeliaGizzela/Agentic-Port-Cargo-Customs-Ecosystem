@@ -132,15 +132,24 @@ class NegotiationMode(BaseModel):
 
 @app.get("/api/v1/negotiationMode", tags=["native"])
 def get_negotiation_mode(consumer: str = Depends(make_guard(ctx, "negotiations"))):
-    return {"manual": _neg_agent().manual}
+    return {"manual": _neg_agent().manual,
+            "timeoutS": float(ctx.governance["decision_policy"].get("human_decision_timeout_s", 120))}
 
 
 @app.post("/api/v1/negotiationMode", tags=["native"])
 def set_negotiation_mode(body: NegotiationMode, x_api_key: str | None = Header(default=None)):
     _owner_only(x_api_key)
-    _neg_agent().manual = body.manual
-    ctx.audit("gateway", "NEGOTIATION_MODE", {"manual": body.manual}, human_required=body.manual)
-    return {"manual": body.manual}
+    agent = _neg_agent()
+    resolved = []
+    with ctx.lock:
+        agent.manual = body.manual
+        if not body.manual:  # kembali otomatis: tawaran yang masih menunggu langsung diputuskan agen AI
+            for neg_id in agent.waiting_human():
+                if agent.ai_take_over(neg_id, "Mode otomatis dinyalakan kembali oleh karyawan"):
+                    resolved.append(neg_id)
+    ctx.audit("gateway", "NEGOTIATION_MODE", {"manual": body.manual, "resolved_by_ai": resolved},
+              human_required=body.manual)
+    return {"manual": body.manual, "resolvedByAi": resolved}
 
 
 class NegotiationDecision(BaseModel):

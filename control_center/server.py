@@ -223,7 +223,8 @@ def conversations(x_api_key: str | None = Header(default=None)):
 
 
 @app.get("/bus/status")
-def bus_status():
+def bus_status(x_api_key: str | None = Header(default=None)):
+    _require_admin(x_api_key)
     stats = db.query("SELECT status, COUNT(*) n FROM messages GROUP BY status")
     return {"pending": bus.pending(), "delay_s": bus.delay_s, "run_id": bus.run_id, "stats": stats}
 
@@ -267,14 +268,15 @@ def trace(after_id: int = 0, limit: int = 500, enterprise: str | None = None,
 
 # --------------------------------------------------------------- registry
 @app.get("/registry")
-def registry():
+def registry(x_api_key: str | None = Header(default=None)):
+    _require_admin(x_api_key)
     out = []
     for eid, m in ENTERPRISES.items():
         item = {"enterprise": eid, "name": m["name"], "api": api_url(eid), "dashboard": dash_url(eid),
                 "platform": m["platform"], "color": m["color"], "icon": m["icon"]}
         try:
             item["card"] = requests.get(f"{api_url(eid)}/.well-known/agent-card.json", timeout=5).json()
-            item["status"] = requests.get(f"{api_url(eid)}/agents/status", timeout=5).json()
+            item["status"] = requests.get(f"{api_url(eid)}/agents/status", headers=H, timeout=5).json()
             item["health"] = "UP"
         except Exception as exc:
             item["health"] = f"DOWN ({exc.__class__.__name__})"
@@ -335,7 +337,8 @@ def env_inject(body: dict, x_api_key: str | None = Header(default=None)):
 
 
 @app.get("/env/events")
-def env_events():
+def env_events(x_api_key: str | None = Header(default=None)):
+    _require_admin(x_api_key)   # bisa memuat nota intelijen Bea Cukai
     rows = db.query("SELECT * FROM env_events ORDER BY id")
     for r in rows:
         r["payload"] = json.loads(r["payload"])
@@ -402,9 +405,34 @@ def run_scenario(sid: str, strategy: str, auto_officer: bool, bus_delay: float, 
         if failed:  # satu perusahaan mati -> hasil KPI tidak valid, hentikan run dengan pesan jelas
             raise RuntimeError(f"{what} gagal untuk {', '.join(failed)}: {failed}")
 
+    def _waiting_humans() -> list[str]:
+        """Keputusan manusia yang masih tertunda di perusahaan mana pun (mis. karyawan OceanLine)."""
+        out = []
+        for eid in ENTERPRISES:
+            try:
+                st = requests.get(f"{api_url(eid)}/agents/status", headers=H, timeout=5).json()
+            except Exception:
+                continue
+            out += [f"{eid}:{n}" for a in st.get("agents", []) for n in a.get("waiting_human", [])]
+        return out
+
     def _wait(step: str) -> None:
         if not bus.wait_idle():
             run.setdefault("warnings", []).append(f"bus belum idle setelah {step} (timeout)")
+        # Bus idle belum tentu selesai: tawaran bisa sedang menunggu keputusan manusia. Tunggu sampai diputuskan
+        # (atau batas waktu habis dan agen AI mengambil alih) supaya KPI tidak dihitung dari jadwal lama.
+        t_end = time.time() + 600
+        waiting = _waiting_humans()
+        if waiting:
+            run["step"] = f"{step}: menunggu keputusan manusia ({', '.join(waiting)})"
+            run.setdefault("notes", []).append(f"{step}: menunggu keputusan manusia {waiting}")
+        while waiting and time.time() < t_end:
+            time.sleep(1.0)
+            waiting = _waiting_humans()
+            if not waiting:
+                bus.wait_idle()
+        if waiting:
+            run.setdefault("warnings", []).append(f"keputusan manusia masih tertunda setelah {step}: {waiting}")
 
     try:
         bus.run_id = run_id
@@ -480,7 +508,8 @@ def scenario_status():
 
 
 @app.get("/scenario/runs")
-def scenario_runs():
+def scenario_runs(x_api_key: str | None = Header(default=None)):
+    _require_admin(x_api_key)
     rows = db.query("SELECT * FROM scenario_runs ORDER BY started_at DESC")
     for r in rows:
         r["result"] = json.loads(r["result"] or "{}")
@@ -505,7 +534,9 @@ def wait_idle(timeout: float = 120, x_api_key: str | None = Header(default=None)
 
 # -------------------------------------------------------------------- KPI
 @app.get("/kpi")
-def kpi_now():
+def kpi_now(x_api_key: str | None = Header(default=None)):
+    # memuat KPI & utilitas lokal tiap perusahaan (governance: hanya untuk Control Center)
+    _require_admin(x_api_key)
     return kpi_mod.snapshot()
 
 
@@ -516,7 +547,8 @@ def kpi_snapshot(body: dict, x_api_key: str | None = Header(default=None)):
 
 
 @app.get("/kpi/history")
-def kpi_history(run_id: str | None = None):
+def kpi_history(run_id: str | None = None, x_api_key: str | None = Header(default=None)):
+    _require_admin(x_api_key)
     sql, args = "SELECT id,label,sim_time_h,strategy,scenario,kpi,created_at,run_id FROM kpi_snapshots", []
     if run_id:
         sql += " WHERE run_id=?"
@@ -528,8 +560,9 @@ def kpi_history(run_id: str | None = None):
 
 
 @app.get("/ecosystem/state")
-def ecosystem_state():
+def ecosystem_state(x_api_key: str | None = Header(default=None)):
     """Pandangan kanonik ekosistem hasil schema mapping dari endpoint shared (sesuai izin)."""
+    _require_admin(x_api_key)
     out, errors = {}, {}
     try:
         out["fleet_eta"] = sm.oceanline_fleet(requests.get(f"{api_url('oceanline')}/api/v1/shared/fleetEta", headers=H,
@@ -567,7 +600,8 @@ def schema_mapping():
 
 
 @app.get("/evaluation")
-def evaluation():
+def evaluation(x_api_key: str | None = Header(default=None)):
+    _require_admin(x_api_key)
     p = RESULTS_DIR / "evaluation_results.csv"
     if not p.exists():
         return {"rows": [], "note": "Jalankan: python -m simulation.run_evaluation"}

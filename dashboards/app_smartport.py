@@ -81,7 +81,7 @@ def lama(h) -> str:
 
 def kosong(apa: str) -> None:
     ui.empty(f"<b>{apa}</b><br>Data muncul setelah simulasi berjalan: buka <b>Control Center</b> → "
-             "<b>Skenario &amp; Lingkungan</b> → pilih skenario (mis. <b>S1 – Cuaca buruk</b>) → "
+             "<b>Jalankan Skenario</b> → pilih skenario (mis. <b>S1 – Cuaca buruk</b>) → "
              "<b>Reset &amp; jalankan skenario</b>.")
 
 

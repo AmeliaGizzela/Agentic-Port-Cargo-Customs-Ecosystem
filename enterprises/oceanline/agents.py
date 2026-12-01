@@ -7,6 +7,8 @@
 from __future__ import annotations
 
 import math
+import threading
+import time
 
 from common import timeutil as tu
 from common.agent_base import Agent
@@ -161,7 +163,9 @@ class EtaAgent(Agent):
                     kpi={"max_delay_h": max(c["delay_h"] for c in changed)})
         self.send("smartport.berth_planning_agent", "ALERT", "eta_update",
                   {"vessels": changed, "source": "GradientBoostingRegressor", "reason": "weather_update"})
-        self.ctx.agents["manifest_agent"].arrival_notice([c["vessel_id"] for c in changed])
+        changed_ids = [c["vessel_id"] for c in changed]
+        self.ctx.agents["manifest_agent"].share_manifests(changed_ids)   # ETA baru juga ke Bea Cukai
+        self.ctx.agents["manifest_agent"].arrival_notice(changed_ids)
         return {"changed": len(changed)}
 
 
@@ -255,7 +259,15 @@ class NegotiationAgent(Agent):
                 "replyTo": {"sender": msg["sender"], "message_id": msg.get("message_id"),
                             "conversation_id": msg.get("conversation_id"), "task": msg.get("task")},
                 "receivedAtSimH": self.ctx.now()}
+            # Batas waktu keputusan karyawan (detik nyata). Bila habis, agen AI mengambil alih memakai rekomendasinya,
+            # supaya negosiasi (dan skenario di Control Center) tidak macet menunggu selamanya.
+            timeout_s = float(self._policy().get("human_decision_timeout_s", 120))
+            neg["pending"]["timeoutS"] = timeout_s
+            neg["pending"]["deadlineEpoch"] = time.time() + timeout_s
             self.store.put("negotiations", p["neg_id"], neg)
+            t = threading.Timer(timeout_s, self._on_human_timeout, args=(p["neg_id"], k))
+            t.daemon = True
+            t.start()
             self.decide("NEGOTIATE", f"PROPOSE dari SmartPort ronde {k}", reasoning,
                         f"Menunggu keputusan karyawan OceanLine (rekomendasi AI: {rec['action']} opsi {rec['option']})",
                         alternatives=list(util.keys()), kpi={"U_OL_offer": u_offer}, human_required=True,
@@ -272,7 +284,8 @@ class NegotiationAgent(Agent):
         neg["rounds"][-1]["decidedBy"] = decided_by
         neg["rounds"][-1]["response"] = {"action": rec["action"], "option": option, "note": note}
         neg.pop("pending", None)
-        who = "karyawan OceanLine" if decided_by == "HUMAN" else "agen AI"
+        who = {"HUMAN": "karyawan OceanLine", "AI_TIMEOUT": "agen AI (batas waktu keputusan karyawan habis)"}.get(
+            decided_by, "agen AI")
         if rec["action"] == "ACCEPT":
             neg["status"] = "ACCEPTED_BY_OL"
             comment = note or "Utilitas memenuhi aspirasi ronde ini"
@@ -280,7 +293,7 @@ class NegotiationAgent(Agent):
             neg["status"] = "COUNTERED"
             comment = note or "Tawaran terlalu mahal bagi armada (waktu tunggu / jadwal berangkat)"
         self.store.put("negotiations", neg["negId"], neg)
-        self.decide("NEGOTIATE" if decided_by == "AI" else "NEGOTIATE_HUMAN",
+        self.decide("NEGOTIATE_HUMAN" if decided_by == "HUMAN" else "NEGOTIATE",
                     f"PROPOSE dari SmartPort ronde {p_round} (diputuskan {who})", reasoning,
                     f"{rec['action']} opsi {option}", alternatives=list(util.keys()), kpi={"U_OL": util[option]},
                     conversation_id=msg.get("conversation_id"))
@@ -288,6 +301,39 @@ class NegotiationAgent(Agent):
                                         "comment": comment, "decided_by": decided_by})
         self.state = "idle"
         return {rec["action"].lower(): option, "decided_by": decided_by}
+
+    def waiting_human(self) -> list[str]:
+        return [n["negId"] for n in self.store.find("negotiations") if n.get("status") == "WAITING_HUMAN" and n.get("pending")]
+
+    def status(self) -> dict:
+        d = super().status()
+        d["waiting_human"] = self.waiting_human()   # dibaca Control Center: skenario belum boleh dianggap selesai
+        if d["waiting_human"]:
+            d["state"] = "waiting_human"
+        elif d["state"] == "waiting_human":
+            d["state"] = self.state = "idle"
+        return d
+
+    def ai_take_over(self, neg_id: str, reason: str) -> dict | None:
+        """Agen AI memutuskan tawaran yang menunggu (batas waktu habis / mode otomatis dinyalakan lagi).
+        Pemanggil harus memegang ctx.lock."""
+        neg = self.store.get("negotiations", neg_id)
+        if not neg or neg.get("status") != "WAITING_HUMAN" or not neg.get("pending"):
+            return None
+        pend = neg["pending"]
+        rec = pend["recommendation"]
+        util = {o["optionId"]: o["utility"] for o in pend["options"]}
+        reasoning = [f"Opsi {i}: kerugian Rp{-u:.1f} jt" for i, u in util.items()]
+        reasoning.append(f"{reason}; agen AI menjalankan rekomendasinya: {rec['action']} opsi {rec['option']}. "
+                         f"{rec['reason']}")
+        return self._respond(dict(pend["replyTo"]), neg, {"action": rec["action"], "option": rec["option"]},
+                             reasoning, util, decided_by="AI_TIMEOUT", note=reason)
+
+    def _on_human_timeout(self, neg_id: str, round_no: int) -> None:
+        with self.ctx.lock:
+            neg = self.store.get("negotiations", neg_id) or {}
+            if (neg.get("pending") or {}).get("round") == round_no:
+                self.ai_take_over(neg_id, "Batas waktu keputusan karyawan habis")
 
     def human_decide(self, neg_id: str, action: str, option: str | None = None, note: str = "") -> dict:
         """Keputusan karyawan OceanLine atas tawaran yang sedang menunggu (dipanggil dari API)."""
@@ -334,15 +380,22 @@ class ManifestAgent(Agent):
         super().__init__(ctx)
 
     def share_all(self) -> None:
+        self.share_manifests([v["vesselId"] for v in own_vessels(self.store)])
+        self.arrival_notice([v["vesselId"] for v in own_vessels(self.store)])
+
+    def share_manifests(self, vessel_ids: list[str]) -> None:
+        """Kirim manifest + ETA terkini ke Bea Cukai. Dipanggil di awal hari dan setiap kali ETA kapal berubah,
+        supaya perhitungan jam rilis Bea Cukai (jalur MERAH / pemeriksaan ulang) tidak memakai ETA lama."""
         manifests = self.store.find("manifests")
         for v in own_vessels(self.store):
+            if v["vesselId"] not in vessel_ids:
+                continue
             items = [m for m in manifests if m["vesselId"] == v["vesselId"]]
             eta = current_eta_h(self.store, v)
             self.send("customs.verification_agent", "INFORM", "cargo_manifest", {
                 "vessel_id": v["vesselId"], "vessel_name": v["name"], "eta_h": eta,
                 "items": [{"bl_no": m["blNo"], "consignee": m["consignee"], "hs_code": m["hsCode"],
                            "containers": m["containers"], "gross_weight_kg": m["grossWeightKg"]} for m in items]})
-        self.arrival_notice([v["vesselId"] for v in own_vessels(self.store)])
 
     def arrival_notice(self, vessel_ids: list[str]) -> None:
         manifests = self.store.find("manifests")

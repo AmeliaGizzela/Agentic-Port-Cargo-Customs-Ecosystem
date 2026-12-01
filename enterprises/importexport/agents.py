@@ -45,6 +45,8 @@ CREATE TABLE IF NOT EXISTS persetujuan_ekspres(id_permintaan TEXT, id_pengiriman
   manfaat_juta REAL, telat_sebelum_jam REAL, telat_sesudah_jam REAL, status TEXT, diajukan_pada TEXT,
   diputuskan_oleh TEXT, diputuskan_pada TEXT, catatan TEXT, id_percakapan TEXT, id_pesan TEXT, penyedia_agen TEXT,
   PRIMARY KEY(id_permintaan, id_pengiriman));
+CREATE TABLE IF NOT EXISTS permintaan_dokumen(id INTEGER PRIMARY KEY AUTOINCREMENT, nomor_aju TEXT, id_pengiriman TEXT,
+  dokumen TEXT, catatan TEXT, cara_menyelesaikan TEXT, diterima_pada TEXT, id_pesan TEXT, status TEXT);
 """
 
 _CUSTOMS_STATUS = {"RELEASED": "RILIS", "HOLD": "DITAHAN", "INSPECTION": "DITAHAN", "REJECTED": "DITAHAN"}
@@ -372,6 +374,30 @@ class DocumentAgent(IEAgent):
         self.note_unknown(task, [f"{sid}: nomor aju {declaration_no!r} bukan PIB aktif ({aju})"])
         return None
 
+    def on_document_request(self, msg: dict) -> dict:
+        """Bea Cukai (verification_agent) meminta dokumen yang kurang. Dicatat dan ditampilkan ke petugas ImportExport;
+        dokumen tidak dibuat/diubah otomatis (governance: agen tidak memalsukan dokumen)."""
+        p = need(msg.get("payload"), "shipment_ref")
+        s = self.repo.shipment(p["shipment_ref"])
+        if s is None:
+            self.note_unknown("document_request", [p["shipment_ref"]])
+            return {"ignored": True, "reason": "pengiriman tidak dikenal"}
+        docs = as_list(p.get("requested_documents") or [], "requested_documents")
+        self.repo.db.execute(
+            "INSERT INTO permintaan_dokumen(nomor_aju,id_pengiriman,dokumen,catatan,cara_menyelesaikan,diterima_pada,"
+            "id_pesan,status) VALUES (?,?,?,?,?,?,?,?)",
+            (p.get("declaration_no"), p["shipment_ref"], json.dumps(docs, ensure_ascii=False), p.get("note", ""),
+             json.dumps(p.get("how_to_resolve") or [], ensure_ascii=False), tu.to_id(self.ctx.now()),
+             msg.get("message_id"), "BARU"))
+        self.beliefs["permintaan_dokumen"] = self.repo.db.scalar(
+            "SELECT COUNT(*) FROM permintaan_dokumen WHERE status='BARU'")
+        self.decide("DOCUMENT_REQUEST", f"Bea Cukai meminta dokumen untuk {p['shipment_ref']} ({p.get('declaration_no')})",
+                    [f"{d.get('document')}: {d.get('reason')}" for d in docs if isinstance(d, dict)]
+                    + [f"Saran: {x}" for x in (p.get("how_to_resolve") or [])],
+                    "Dicatat; petugas ImportExport perlu melengkapi dokumen (agen tidak membuat dokumen sendiri)",
+                    human_required=True, conversation_id=msg.get("conversation_id"))
+        return {"recorded": p["shipment_ref"], "documents": len(docs)}
+
     def on_declaration_received(self, msg: dict) -> dict:
         p = need(msg.get("payload"), "shipment_ref")
         s = self.repo.shipment(p["shipment_ref"])
@@ -587,9 +613,14 @@ class ProcurementAgent(IEAgent):
             except PayloadError as exc:
                 unknown.append(f"{sid}: {exc}")
                 continue
+            plan_status = s.get("status")
+            # Jadwal truk dari GlobalCargo masih sementara bila PIB belum diajukan (dokumen belum lengkap):
+            # kontainer tidak bisa keluar tanpa rilis Bea Cukai, jadi jangan dicatat "tepat waktu".
+            if row["status_pabean"] == "BELUM_DIAJUKAN" and plan_status in ("ON_TIME", "AT_RISK"):
+                plan_status = "MENUNGGU_DOKUMEN"
             self.repo.db.execute("UPDATE pengiriman SET status_angkutan=COALESCE(?, status_angkutan), eta_gudang_terakhir=?, "
                                  "terlambat_jam=? WHERE id_pengiriman=?",
-                                 (s.get("status"), tu.to_id(last) if last is not None else None, late_h, sid))
+                                 (plan_status, tu.to_id(last) if last is not None else None, late_h, sid))
             row = self.repo.shipment(sid)
             if late_h > 0 and row["status_pabean"] == "RILIS" and not row["ekspres"] and not row["permintaan_ekspres"]:
                 at_risk.append(({**s, "late_h": late_h, "containers": containers, "late_containers": late_containers}, row))

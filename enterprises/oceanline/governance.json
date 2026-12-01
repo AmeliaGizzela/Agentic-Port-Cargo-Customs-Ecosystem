@@ -26,9 +26,11 @@
     "eta_change_threshold_h": 0.5,
     "max_acceptable_cost_jt": 150,
     "negotiation_max_rounds": 3,
-    "jit_notice_h": 6
+    "jit_notice_h": 6,
+    "human_decision_timeout_s": 120
   },
-  "human_approval_required": ["Deviasi rute / perubahan pelabuhan tujuan kapal"],
+  "human_approval_required": ["Deviasi rute / perubahan pelabuhan tujuan kapal",
+    "Mode 'Saya yang memutuskan': tiap tawaran jadwal sandar diputuskan karyawan OceanLine; bila tidak diputuskan dalam human_decision_timeout_s detik, agen AI mengambil alih sesuai rekomendasinya (dicatat AI_TIMEOUT)"],
   "ai_limits": ["Agen tidak mengendalikan navigasi kapal nyata; hanya prediksi ETA dan negosiasi jadwal sandar (simulasi)",
     "Umpan AIS nyata (AISStream.io) hanya dibaca sebagai konteks lingkungan; tidak ada keputusan otomatis atas kapal nyata"]
 }
