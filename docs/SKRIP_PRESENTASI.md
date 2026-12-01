@@ -1,15 +1,17 @@
 # 🎤 Skrip Presentasi — Agentic Port, Cargo & Customs Ecosystem
 
 **Kelompok 1 · Case Study 10** · berdasarkan `Presentasi_Agentic_Port_Ecosystem.pptx` (28 slide)
-Durasi target **±32 menit** (23 menit slide + 9 menit demo), lalu tanya jawab.
+Durasi target **±35 menit** (23 menit slide + 12½ menit demo), lalu tanya jawab.
 
 > **Cara pakai:** presentasi terdiri dari dua putaran.
 > **Putaran slide:** setiap orang tampil **satu kali** dengan **satu blok slide berurutan**, lalu menyerahkan ke
 > pembicara berikutnya.
 > **Putaran demo (slide 22):** setiap orang mendemokan **agen dan dashboard miliknya sendiri**, satu kali, mengikuti
 > urutan kejadian di skenario.
-> Teks dalam kotak kutipan (`>`) adalah kalimat yang diucapkan; tidak perlu hafal kata per kata, yang penting poin dan
-> angkanya. Angka sudah dicek terhadap `results/evaluation_summary.md`, `docs/LAPORAN.md`, dan kode di `main`.
+> Teks dalam kotak kutipan (`>`) adalah kalimat yang diucapkan. Kalimatnya sengaja dibuat seperti orang bercerita,
+> bukan membaca laporan: istilah teknis selalu dijelaskan dulu dengan bahasa sehari-hari, baru disebut namanya.
+> Tidak perlu hafal kata per kata. Angka sudah dicek terhadap `results/evaluation_summary.md`, `docs/LAPORAN.md`, dan
+> kode di `main`.
 
 ---
 
@@ -20,23 +22,23 @@ Durasi target **±32 menit** (23 menit slide + 9 menit demo), lalu tanya jawab.
 | Urutan | Pembicara | Slide | Isi blok | Durasi |
 |---|---|---|---|---|
 | 1 | **Amar** | 1–5 | Pembukaan, agenda, ringkasan, masalah bisnis, lima perusahaan | 4 mnt |
-| 2 | **Jovi** | 6–9 | Heterogenitas, arsitektur global, siklus agen, A2A & MCP | 3¾ mnt |
-| 3 | **Iko** | 10–14 | Tiga alur sistem, peta model AI, prediksi ETA | 4 mnt |
-| 4 | **Adit** | 15–19 | MIP dermaga, rute truk, NLP dokumen, risiko Bea Cukai, negosiasi | 5¼ mnt |
-| 5 | **Syakirah** | 20–21 | Objektif global J, schema mapping, lalu membuka demo | 1½ mnt |
-| — | **Semua** | 22 | **Demo: tiap orang mendemokan agennya sendiri** (bagian 3) | 9 mnt |
-| 6 | **Amel** | 23–28 | Evaluasi, pelajaran, testing, keterbatasan, kesimpulan, buka tanya jawab | 4½ mnt |
+| 2 | **Jovi** | 6–9 | Sistem yang berbeda-beda, arsitektur, cara kerja agen, cara agen berkirim pesan | 3¾ mnt |
+| 3 | **Iko** | 10–14 | Tiga alur cerita, peta AI, prediksi jam tiba kapal | 4 mnt |
+| 4 | **Adit** | 15–19 | AI dermaga, truk, dokumen, Bea Cukai, dan tawar-menawar | 5¼ mnt |
+| 5 | **Syakirah** | 20–21 | Nilai rapor pelabuhan (J), penerjemah data, lalu membuka demo | 1½ mnt |
+| — | **Semua** | 22 | **Demo: tiap orang menunjukkan fitur agennya sendiri** (bagian 3) | 12½ mnt |
+| 6 | **Amel** | 23–28 | Hasil uji, pelajaran, pengujian, keterbatasan, kesimpulan, buka tanya jawab | 4½ mnt |
 
 **Putaran demo** (urutan mengikuti alur kejadian, bukan urutan slide)
 
 | Urutan | Pembicara | Agen & dashboard | Durasi |
 |---|---|---|---|
-| 1 | **Syakirah** | 🌐 Control Center (8500): memicu skenario, melihat pesan antar-agen | 1½ mnt |
-| 2 | **Amel** | 🚢 OceanLine (8501): agen prediksi ETA | 1¼ mnt |
-| 3 | **Jovi** | ⚓ SmartPort (8502): agen jadwal dermaga & negosiasi | 1½ mnt |
-| 4 | **Amar** | 🚚 GlobalCargo (8503): agen rute & jadwal truk | 1¼ mnt |
-| 5 | **Adit** | 📦 ImportExport (8504): agen dokumen | 1¼ mnt |
-| 6 | **Iko** | 🛃 Customs (8505): agen risiko & keputusan petugas | 2¼ mnt |
+| 1 | **Syakirah** | 🌐 Control Center (8500): menjalankan kejadian, percakapan agen, papan skor, jejak keputusan | 2 mnt |
+| 2 | **Amel** | 🚢 OceanLine (8501): prediksi jam tiba, simulasi cuaca, peta kapal, ambil alih tawar-menawar | 2 mnt |
+| 3 | **Jovi** | ⚓ SmartPort (8502): tawar-menawar, jadwal sebelum/sesudah, simulasi jadwal, kontainer siap | 2 mnt |
+| 4 | **Amar** | 🚚 GlobalCargo (8503): jadwal truk, rute tercepat, peringatan dini telat, armada & kontrak | 2 mnt |
+| 5 | **Adit** | 📦 ImportExport (8504): cek kelengkapan, AI pembaca dokumen, persetujuan & truk, data XML | 2 mnt |
+| 6 | **Iko** | 🛃 Customs (8505): antrian petugas, keputusan beralasan, cek silang & "apa yang mengubah jalur", riwayat | 2½ mnt |
 
 **Laptop & clicker:** satu laptop demo, disiapkan Syakirah selama blok Adit. Saat demo, setiap orang mengambil alih
 mouse untuk dashboard-nya sendiri; orang berikutnya sudah berdiri di samping laptop. Clicker slide berpindah tangan di
@@ -49,335 +51,297 @@ setiap serah-terima.
 ### Blok 1 · Amar · slide 1–5 · 4 menit
 
 **Slide 1 · Judul** · 0:45
-> "Selamat pagi/siang, Bapak/Ibu dosen dan teman-teman. Kami Kelompok 1, dengan studi kasus nomor 10:
-> *International Port, Shipping and Customs Ecosystem*. Judul proyek kami **Agentic Port, Cargo & Customs Ecosystem**.
+> "Selamat pagi, Bapak/Ibu dan teman-teman. Kami dari Kelompok 1, dan kami mengambil studi kasus nomor 10, tentang
+> pelabuhan, pelayaran, dan Bea Cukai.
 >
-> Singkatnya, kami membangun prototipe ekosistem multi-agen yang menghubungkan lima organisasi pelabuhan: pelayaran,
-> terminal, logistik darat, importir, dan Bea Cukai. Masing-masing punya server, database, format data, dan aturan
-> sendiri. Kami ingin menunjukkan bahwa ketika agen-agen ini berunding dan mengejar tujuan bersama, biaya dan
-> keterlambatan turun, tanpa pernah melanggar aturan bahwa rilis barang impor harus diputuskan manusia."
+> Coba bayangkan sebuah pelabuhan. Di sana ada perusahaan kapal, pengelola dermaga, perusahaan truk, perusahaan yang
+> mengimpor barang, dan Bea Cukai. Masing-masing punya sistem komputer sendiri dan kepentingan sendiri. Kalau ada satu
+> masalah, misalnya kapal telat, efeknya merembet ke semua pihak.
+>
+> Nah, kami membuat **simulasi** di mana setiap perusahaan punya **asisten AI** sendiri, yang kami sebut **agen**. Agen-agen
+> ini bisa saling berkabar, saling tawar-menawar, dan menyesuaikan rencana tanpa harus disuruh. Yang ingin kami tunjukkan:
+> kalau mereka mau bekerja sama, biaya dan keterlambatan bisa ditekan, dan keputusan penting tetap di tangan manusia."
 
 **Slide 2 · Alur presentasi** · 0:15
-> "Presentasi kami terdiri dari tujuh bagian: masalah bisnis, arsitektur, alur sistem, model AI, demo langsung,
-> evaluasi, dan penutup. Totalnya sekitar tiga puluh menit."
+> "Urutannya begini: kami ceritakan dulu masalahnya, lalu bagaimana sistemnya dibangun, AI apa saja yang dipakai, lalu
+> kami tunjukkan langsung di demo, dan terakhir hasil pengujiannya. Kira-kira tiga puluh menit."
 
 **Slide 3 · Tiga hal yang kami buktikan** · 0:45
-> "Ada tiga hal yang ingin kami buktikan.
-> **Pertama**, heterogen sungguhan: lima perusahaan ditambah satu Global Control Center, enam server terpisah,
-> database sendiri-sendiri, dan lima format API yang berbeda.
-> **Kedua**, kerja sama menang: skor objektif global J rata-rata **21% lebih baik** dibanding jadwal statis pada
-> skenario gangguan, dan **28,1% lebih baik** dibanding tiap perusahaan mengoptimasi dirinya sendiri.
-> **Ketiga**, aman dan patuh: **nol** rilis barang tanpa persetujuan petugas di seluruh 27 run evaluasi.
-> AI Bea Cukai hanya merekomendasikan, petugaslah yang memutuskan."
+> "Kalau harus diringkas, ada tiga hal yang kami buktikan.
+> **Pertama**, sistemnya benar-benar terpisah, seperti di dunia nyata: enam server, database sendiri-sendiri, dan format
+> data yang berbeda-beda.
+> **Kedua**, bekerja sama itu lebih baik. Dibanding rencana yang kaku, hasil keseluruhan pelabuhan rata-rata **21% lebih
+> baik**. Dibanding tiap perusahaan memikirkan dirinya sendiri, **28% lebih baik**.
+> **Ketiga**, tetap aman. Dari 27 kali percobaan, **tidak ada satu pun** barang impor yang keluar tanpa persetujuan
+> petugas Bea Cukai. AI-nya hanya memberi saran."
 
 **Slide 4 · Hari kacau di Pelabuhan Nusa Raya** · 1:15
-> "Bayangkan satu hari di Pelabuhan Nusa Raya, pelabuhan fiktif kami. Ada empat masalah sekaligus.
-> Kapal **V001 terlambat sekitar 4 jam** karena badai, padahal dermaga B1 sudah dialokasikan untuknya dan kapal V002
-> dijadwalkan berikutnya.
-> **Dokumen V002 belum lengkap**: pengiriman SHP-003 kurang Persetujuan Impor dan sertifikat asal AIFTA, sehingga
-> kapalnya berstatus pending.
-> Ada **deklarasi berisiko tinggi**: SHP-006 dideklarasikan hanya **29%** dari nilai referensinya, indikasi
-> undervaluation.
-> Dan **armada truk terbatas**, padahal kontainer harus tiba di gudang importir sebelum batas waktu produksi.
->
-> Tujuannya: mengurangi waktu kontainer menumpuk, biaya keterlambatan, dan bentrok fasilitas, **tanpa mengabaikan
-> regulasi**. Kami juga menguji gangguan tambahan: crane rusak, tol banjir, truk ditarik, dan nota intelijen Bea Cukai."
+> "Supaya kebayang, ini contoh satu hari yang kacau di pelabuhan rekaan kami, Pelabuhan Nusa Raya.
+> Pertama, ada **badai**, jadi kapal V001 telat sekitar 4 jam. Masalahnya, dermaganya sudah dipesan, dan kapal lain
+> sudah antre di belakangnya.
+> Kedua, ada **dokumen yang belum lengkap**. Barang kiriman SHP-003 belum punya izin impor dan surat keterangan asal
+> barang, jadi kapalnya belum bisa diproses.
+> Ketiga, ada **barang yang mencurigakan**. Kiriman SHP-006 dilaporkan nilainya cuma 29% dari harga wajar. Biasanya ini
+> tanda ada yang ingin bayar pajak impor lebih murah.
+> Keempat, **truknya terbatas**, padahal barangnya harus sampai di pabrik sebelum jam produksi.
+> Jadi tujuannya: barang tidak kelamaan menumpuk di pelabuhan, biaya telat ditekan, dan tidak ada rebutan dermaga, tapi
+> tetap **patuh aturan**. Selain itu kami juga menguji kejadian lain: crane rusak, jalan tol banjir, truk ditarik untuk
+> diperiksa, dan peringatan dari intelijen Bea Cukai."
 
 **Slide 5 · Lima perusahaan, lima tujuan** · 1:00
-> "Ini kelima perusahaannya, plus Control Center. Perhatikan bahwa **tujuan lokal mereka saling bertabrakan**.
-> **OceanLine**, perusahaan pelayaran, ingin kapalnya tidak menunggu dan tidak telat berangkat; AI-nya Gradient
-> Boosting untuk prediksi jam tiba.
-> **SmartPort**, terminal, ingin dermaga optimal dan biaya crane minim, memakai Mixed-Integer Programming.
-> **GlobalCargo**, perusahaan truk, ingin truk efisien dan janji waktu terpenuhi, memakai VRPTW dan Dijkstra.
-> **ImportExport**, importir, ingin barang tiba sebelum batas produksi, memakai NLP dokumen.
-> **Customs**, Bea Cukai, ingin patuh tanpa menghambat arus barang, memakai Isolation Forest dengan petugas manusia.
-> **Global Control Center** memperhatikan kinerja seluruh ekosistem lewat skor J.
-> Setiap perusahaan kami modelkan sebagai E_i: pengguna, modul, data lokal, agen, protokol, dan governance."
+> "Ini lima perusahaannya, ditambah satu pusat koordinasi. Yang menarik, **keinginan mereka sering bertabrakan**.
+> **OceanLine**, perusahaan kapal, ingin kapalnya tidak menunggu lama. AI-nya memperkirakan kapan kapal tiba.
+> **SmartPort**, pengelola dermaga, ingin dermaganya terpakai efisien dan tidak banyak bayar lembur crane. AI-nya
+> menghitung jadwal sandar terbaik.
+> **GlobalCargo**, perusahaan truk, ingin truknya efisien dan janji antar terpenuhi. AI-nya mencari rute dan jadwal truk.
+> **ImportExport**, pemilik barang, ingin barangnya sampai sebelum pabrik butuh. AI-nya membaca dokumen.
+> **Bea Cukai** ingin semua patuh aturan tanpa menghambat barang. AI-nya menilai mana kiriman yang berisiko, tapi yang
+> memutuskan tetap petugas.
+> Di atas mereka ada **Control Center**, yang mengawasi kondisi pelabuhan secara keseluruhan."
 
-> **→ serahkan ke Jovi:** "Lalu bagaimana lima sistem yang tujuannya bertabrakan ini bisa saling bicara?
-> Jovi akan menjelaskan arsitekturnya."
+> **→ serahkan ke Jovi:** "Nah, kalau lima perusahaan ini sistemnya beda-beda dan keinginannya bertabrakan, bagaimana
+> caranya mereka bisa saling ngobrol? Jovi akan menjelaskan."
 
 ---
 
 ### Blok 2 · Jovi · slide 6–9 · 3¾ menit
 
-**Slide 6 · Heterogen di lebih dari lima dimensi** · 0:45
-> "Terima kasih, Amar. Kami sengaja membuat sistemnya berbeda-beda, seperti di dunia nyata di mana tiap perusahaan
-> punya sistem warisan. Model datanya ada yang dokumen JSON, ada yang relasional, Customs pakai audit hash-chain.
-> Penamaannya camelCase, snake_case, PascalCase, bahkan bahasa Indonesia. Format API-nya JSON, envelope
-> `{Status, Data}`, dan **XML**. Format waktunya lima macam: UTC, WIB, Unix epoch, dd/mm/yyyy, dan ISO +07:00.
-> Kebijakan keputusannya juga beda-beda, dan untuk Customs, AI hanya boleh merekomendasikan."
+**Slide 6 · Sistemnya beda-beda** · 0:45
+> "Terima kasih, Amar. Di dunia nyata, setiap perusahaan punya sistem sendiri yang dibangun bertahun-tahun, dan jarang
+> ada yang sama. Kami sengaja meniru itu.
+> Contohnya cara mencatat waktu. Perusahaan kapal mencatat jam dalam waktu internasional, dermaga pakai WIB, perusahaan
+> truk pakai angka hitungan detik, importir pakai format tanggal Indonesia. Bentuk datanya juga beda: ada yang JSON, ada
+> yang XML berbahasa Indonesia. Aturan mainnya pun beda, misalnya di Bea Cukai AI tidak boleh memutuskan apa pun, hanya
+> memberi saran.
+> Jadi ini seperti lima orang yang bicara lima bahasa berbeda, tapi harus bekerja sama."
 
-**Slide 7 · Arsitektur global** · 1:15
-> "Arsitekturnya terdiri dari **enam server FastAPI** dan **enam dashboard Streamlit**. Lima server perusahaan di port
-> 8001 sampai 8005, masing-masing dengan database SQLite sendiri. Di tengah ada **Global Agentic Control Center** di
-> port 8000.
-> Yang penting: **Control Center tidak pernah membaca database perusahaan.** Ia hanya menjadi message bus untuk pesan
-> antar-agen, registry agen, mediator saat negosiasi buntu, dan pencatat jejak keputusan serta KPI. Gangguan dari
-> lingkungan, seperti cuaca, crane, jalan, truk, dan intelijen, masuk sebagai event ke agen yang relevan.
-> Setiap dashboard dipakai oleh **satu peran** sesuai tugasnya, misalnya Ecosystem Admin di Control Center dan
-> Customs Officer di Bea Cukai."
+**Slide 7 · Arsitektur** · 1:15
+> "Bentuk sistemnya seperti ini. Setiap perusahaan punya **server sendiri** dan **database sendiri**, jadi datanya tidak
+> dicampur. Setiap perusahaan juga punya **dashboard** sendiri, layar yang dipakai karyawannya.
+> Di tengah ada **Control Center**. Bayangkan ini seperti **kantor pos sekaligus menara pengawas**. Semua pesan antar
+> perusahaan lewat sini supaya tercatat. Tapi yang penting: **Control Center tidak boleh mengintip database** perusahaan
+> mana pun. Ia hanya tahu isi pesan yang memang dikirim.
+> Kejadian dari luar, seperti cuaca buruk atau crane rusak, kami kirim sebagai kabar ke agen yang bersangkutan.
+> Setiap dashboard dipakai satu peran, misalnya admin di Control Center dan petugas di Bea Cukai."
 >
-> *(Catatan: slide masih menulis "login per role". Sistemnya sekarang satu peran per dashboard, jadi ucapkan seperti di atas.)*
+> *(Catatan: slide masih menulis "login per role". Ucapkan seperti di atas.)*
 
-**Slide 8 · Siklus kerja setiap agen** · 0:45
-> "Ada **13 agen perusahaan dan 1 koordinator global**, semuanya mengikuti siklus yang sama.
-> **Perceive**: menerima pesan atau event, misalnya kabar cuaca. **Reason**: memakai model ML, optimasi, atau aturan,
-> misalnya MIP menghitung opsi jadwal dermaga. **Decide**: keputusan dicatat di audit lokal dan dikirim ke Control
-> Center sebagai jejak keputusan. **Act**: mengirim pesan ke agen lain atau mengubah data lokal.
-> Audit lokalnya memakai hash-chain: setiap entri menyimpan hash entri sebelumnya, jadi perubahan diam-diam bisa
-> terdeteksi."
+**Slide 8 · Cara kerja setiap agen** · 0:45
+> "Lalu bagaimana agen bekerja? Semua agen, ada 14, mengikuti empat langkah yang sama, mirip cara orang bekerja.
+> **Melihat**: menerima kabar, misalnya 'ada badai'. **Menimbang**: berpikir pakai model AI atau hitungan, misalnya
+> 'kalau badai, kapal telat berapa jam?'. **Memutuskan**: memilih tindakan, dan keputusan itu dicatat. **Bertindak**:
+> mengirim kabar ke agen lain atau mengubah jadwalnya sendiri.
+> Catatan keputusannya disusun berantai, seperti segel. Kalau ada yang diam-diam mengubah catatan lama, rantainya putus
+> dan ketahuan."
 
-**Slide 9 · Komunikasi A2A dan MCP** · 1:00
-> "Agen berkomunikasi dengan pesan bergaya **A2A**. Ini contohnya: SmartPort mengirim `PROPOSE` ke OceanLine dalam
-> percakapan negosiasi dermaga, ronde 1 dari maksimal 3. Setiap pesan punya tipe, seperti INFORM, REQUEST, CFP,
-> PROPOSE, COUNTER_PROPOSE, ACCEPT, CONFIRM, sampai MEDIATION_REQUEST.
-> Setiap server juga mempublikasikan **Agent Card** berisi nama, alamat, dan kemampuan agennya.
-> Untuk akses data, kami memakai gaya **MCP**: Customs boleh memanggil tool `get_manifest` milik OceanLine, sedangkan
-> GlobalCargo yang memanggil tool yang sama **ditolak dengan 403** oleh governance.
-> Kami tegaskan: ini kontrak JSON yang terinspirasi A2A dan MCP, bukan implementasi spesifikasi penuh."
+**Slide 9 · Cara agen berkirim pesan** · 1:00
+> "Agen-agen ini berkirim pesan dengan format yang sama, seperti surat resmi yang punya kop dan jenis surat. Di contoh
+> ini, SmartPort mengirim **tawaran** ke OceanLine: 'ini ronde pertama, saya tawarkan opsi A'. Jenis pesannya
+> bermacam-macam: memberi kabar, meminta sesuatu, menawarkan, menawar balik, menerima, sampai minta ditengahi.
+> Setiap agen juga punya semacam **kartu nama digital** yang berisi siapa dia dan apa yang bisa dia kerjakan.
+> Lalu soal akses data. Bea Cukai boleh meminta daftar muatan kapal dari OceanLine. Tapi kalau perusahaan truk mencoba
+> meminta data yang sama, **ditolak**, karena tidak berhak.
+> Cara berkirim pesan ini kami ambil dari dua standar yang sedang dikembangkan untuk agen AI, yaitu A2A dan MCP. Kami
+> memakai idenya, bukan seluruh standarnya."
 
-> **→ serahkan ke Iko:** "Sekarang mari lihat bagaimana pesan-pesan ini mengalir dalam satu hari operasi.
-> Iko akan menjelaskannya."
+> **→ serahkan ke Iko:** "Sekarang kita lihat bagaimana pesan-pesan ini mengalir dalam satu hari. Iko akan menceritakan."
 
 ---
 
 ### Blok 3 · Iko · slide 10–14 · 4 menit
 
-**Slide 10 · Alur 1, hari normal** · 0:45
-> "Terima kasih, Jovi. Ini alur hari normal. Semua pesan lewat message bus Control Center secara berurutan dan
-> tercatat. Dimulai dari awal hari, OceanLine memprediksi jam tiba dan mengirim manifest, SmartPort menyusun jadwal
-> dermaga dengan MIP dan mengabarkan kapan kontainer siap, ImportExport mengajukan deklarasi dan memberi tahu bahwa
-> V002 masih pending, lalu meminta penawaran truk ke GlobalCargo. Di Bea Cukai, AI menilai risiko dan **petugas
-> memutuskan**; setelah rilis, truk dijadwalkan."
+**Slide 10 · Hari normal** · 0:45
+> "Terima kasih, Jovi. Ini yang terjadi di hari biasa, tanpa masalah. Pagi hari, OceanLine memberi tahu kapan kapalnya
+> tiba dan apa muatannya. SmartPort menyusun jadwal dermaga dan mengabari kapan kontainer siap diambil. Importir
+> mengajukan dokumen ke Bea Cukai dan memesan truk. Bea Cukai menilai risikonya, **petugas** memutuskan, lalu truk
+> menjemput barang. Semua pesan ini tercatat berurutan di Control Center."
 
-**Slide 11 · Alur 2, V001 terlambat 4 jam** · 0:45
-> "Ketika badai datang pukul 01:00, agen OceanLine memprediksi V001 terlambat **4,1 jam** dan mengirim peringatan.
-> SmartPort langsung menghitung ulang dengan MIP dan menemukan tiga opsi, menawarkan opsi A, dibalas OceanLine dengan
-> opsi C, dan di ronde kedua sepakat di opsi C. Setelah itu kabar kontainer siap diperbarui dan GlobalCargo
-> menjadwal ulang truk. **Semua ini terjadi tanpa perintah manusia**: agen mendeteksi gangguan sendiri, berunding,
-> lalu menyesuaikan rencana."
+**Slide 11 · Saat kapal telat** · 0:45
+> "Sekarang kalau ada badai. Jam satu pagi, agen OceanLine menerima kabar cuaca dan menghitung: 'kapal V001 bakal telat
+> sekitar empat jam'. Ia langsung memberi tahu SmartPort. SmartPort menghitung ulang jadwal dermaga dan menemukan tiga
+> pilihan. SmartPort menawarkan pilihan A, OceanLine minta pilihan C, dan di ronde kedua mereka sepakat di C. Setelah itu
+> perusahaan truk ikut menyesuaikan jadwalnya.
+> Yang perlu digarisbawahi: **tidak ada manusia yang menyuruh** mereka melakukan ini. Agen-agennya sadar sendiri ada
+> masalah, berunding, lalu menyesuaikan."
 
-**Slide 12 · Alur 3, keputusan Bea Cukai** · 1:00
-> "Untuk Bea Cukai, prinsipnya jelas: **AI hanya merekomendasikan.**
-> ImportExport menyusun deklarasi dari dokumen, AI Customs menghitung skor risiko dengan Isolation Forest dan aturan
-> kebijakan P1 sampai P9, lalu merekomendasikan jalur **hijau, kuning, atau merah** beserta alasannya. **Petugas** yang
-> memutuskan: setujui, tahan, atau tolak. Setelah rilis, SmartPort dan GlobalCargo menjadwal ulang.
-> Hasilnya **nol rilis tanpa persetujuan petugas** di 27 run. Hanya peran **Customs Officer** yang boleh memutuskan,
-> peran lain ditolak dengan HTTP 403, dan setiap keputusan tercatat di audit hash-chain. Untuk evaluasi otomatis
-> kami memakai petugas simulasi, tapi keputusannya ditandai sebagai keputusan manusia tersimulasi."
+**Slide 12 · Keputusan Bea Cukai** · 1:00
+> "Untuk Bea Cukai, aturannya tegas: **AI hanya boleh memberi saran**.
+> Alurnya: importir mengirim dokumen. AI Bea Cukai menilai seberapa mencurigakan kiriman itu, lalu memberi saran jalur:
+> **hijau** artinya langsung boleh keluar, **kuning** artinya dokumennya diperiksa, **merah** artinya barangnya dibongkar
+> dan diperiksa fisik. AI juga menjelaskan alasannya.
+> Tapi yang menekan tombol setuju, tahan, atau tolak adalah **petugas**. Sistemnya bahkan menolak kalau yang mencoba
+> memutuskan bukan petugas. Hasilnya, dari 27 percobaan, tidak ada satu pun barang keluar tanpa persetujuan petugas.
+> Semua keputusan juga tercatat, jadi bisa diaudit."
 >
-> *(Catatan: slide masih menulis "Customs Officer / Supervisor". Peran Supervisor sudah dihapus; ucapkan "hanya Customs Officer".)*
+> *(Catatan: slide masih menulis "Customs Officer / Supervisor". Peran Supervisor sudah dihapus; cukup sebut "petugas".)*
 
-**Slide 13 · Kecerdasan di setiap perusahaan** · 0:30
-> "Di balik alur tadi ada **3 model ML**, **3 algoritma optimasi**, dan **3 mekanisme negosiasi**, ditambah rule
-> engine di setiap perusahaan. Saya mulai dari yang memicu semuanya: prediksi jam tiba kapal."
+**Slide 13 · Peta AI di setiap perusahaan** · 0:30
+> "Di balik cerita tadi, setiap perusahaan punya kecerdasannya sendiri. Ada yang **memprediksi**, ada yang **mencari
+> jadwal terbaik**, dan ada yang **bernegosiasi**. Saya mulai dari yang memicu semuanya: memprediksi kapan kapal tiba."
 
-**Slide 14 · Prediksi keterlambatan ETA** · 1:00
-> "OceanLine memakai **Gradient Boosting** dengan 800 pohon, dilatih pada 6.000 data pelayaran sintetis. Rata-rata
-> galatnya **0,246 jam**, sekitar 15 menit, dengan R² **0,977** pada data uji. Fitur terpenting adalah **gelombang**,
-> lalu angin, jarak tersisa, dan arus.
-> Pada skenario badai, dengan jarak 126 mil laut, angin 35 knot, dan gelombang 3,6 meter, model memprediksi
-> keterlambatan **4,1 jam**, dengan rentang 3,2 sampai 4,2 jam. Jadi ETA V001 bergeser dari 08:00 menjadi 12:00."
+**Slide 14 · Prediksi jam tiba kapal** · 1:00
+> "Agen OceanLine belajar dari 6.000 catatan perjalanan kapal: kalau gelombangnya sekian, anginnya sekian, biasanya kapal
+> telat berapa jam. Teknik yang dipakai namanya Gradient Boosting, intinya gabungan ratusan pohon keputusan kecil yang
+> saling melengkapi.
+> Seberapa akurat? Rata-rata tebakannya **meleset sekitar 15 menit**. Faktor yang paling berpengaruh ternyata
+> **gelombang**, baru angin.
+> Untuk badai tadi, gelombang 3,6 meter dan angin 35 knot, agen memprediksi kapal telat **sekitar 4 jam**. Jadi yang
+> tadinya tiba jam 8 pagi, kemungkinan baru tiba jam 12 siang."
 
-> **→ serahkan ke Adit:** "Prediksi ini yang memicu terminal, truk, importir, dan Bea Cukai bereaksi.
-> Adit akan menjelaskan model AI di masing-masing perusahaan itu."
+> **→ serahkan ke Adit:** "Kabar telat ini yang membuat dermaga, truk, importir, dan Bea Cukai ikut bereaksi. Adit akan
+> menjelaskan bagaimana AI di masing-masing perusahaan itu bekerja."
 
 ---
 
 ### Blok 4 · Adit · slide 15–19 · 5¼ menit
 
-**Slide 15 · Alokasi dermaga dengan MIP** · 1:00
-> "Terima kasih, Iko. Mulai dari SmartPort, yang memakai **Mixed-Integer Programming** dengan slot 30 menit dan
-> horizon 48 jam, diselesaikan dengan SciPy (HiGHS). Kendalanya: tiap kapal tepat satu slot mulai, satu dermaga hanya
-> untuk satu kapal per slot, ukuran kapal harus muat di dermaga, dan kapal yang sudah sandar tidak dipindah.
-> Ukurannya sekitar **960 variabel** dan **339 kendala**, dan selesai dalam **±0,2 detik**.
-> Biayanya: kapal menunggu Rp12 juta per jam, atau Rp6 juta kalau diberi tahu minimal 6 jam sebelumnya, telat
-> berangkat Rp10 juta per jam, plus biaya crane. Mode kerja sama memakai biaya seluruh ekosistem, mode lokal hanya
-> biaya SmartPort, dan mode tanpa reaksi hanya antre biasa."
+**Slide 15 · Menyusun jadwal dermaga** · 1:00
+> "Terima kasih, Iko. Kita mulai dari dermaga. Menyusun jadwal dermaga itu seperti **main puzzle**: ada beberapa kapal,
+> beberapa dermaga, dan jamnya tidak boleh bentrok. Kapal besar juga tidak muat di dermaga kecil.
+> SmartPort memakai teknik matematika bernama **Mixed-Integer Programming**. Komputer mencoba semua kemungkinan susunan,
+> lalu memilih yang paling murah. Biayanya dihitung dari kapal yang menunggu, kapal yang telat berangkat, dan lembur crane.
+> Ada sekitar 960 kombinasi kapal, dermaga, dan jam yang dipertimbangkan, dan jawabannya keluar dalam **0,2 detik**."
 
 **Slide 16 · Rute dan jadwal truk** · 1:00
-> "Setelah jadwal dermaga berubah, truk menyesuaikan. GlobalCargo memakai **Dijkstra** untuk rute dan **VRPTW
-> multi-trip** dengan local search untuk jadwal truk. Satu kontainer adalah satu pekerjaan, dengan jam siap dari bongkar
-> dan rilis Bea Cukai, serta batas waktu dari gudang importir.
-> Contohnya, saat banjir menutup tol Bekasi–Cikarang, Dijkstra memindahkan rute ke arteri Kalimalang, dari **84 menjadi
-> 156 menit**. Dalam mode kerja sama, kontainer diurutkan berdasarkan prioritas importir, jadi yang dendanya paling
-> besar didahulukan. Truk ekspres dari subkon hanya ditawarkan kalau simulasi menunjukkan memang lebih cepat."
+> "Setelah jadwal dermaga berubah, truk ikut menyesuaikan. Di GlobalCargo ada dua pekerjaan. Pertama, **mencari jalan
+> tercepat**, seperti Google Maps. Contohnya, waktu tol Bekasi–Cikarang banjir, agen langsung memindahkan rute lewat
+> Kalimalang, dari 84 menit menjadi 156 menit.
+> Kedua, **membagi tugas truk**: truk mana menjemput kontainer mana dan jam berapa, supaya semua barang sampai sebelum
+> batas waktu pabrik. Kalau perusahaan mau bekerja sama, kontainer yang paling mahal kalau telat didahulukan."
 
-**Slide 17 · Document intelligence** · 1:00
-> "Di ImportExport, AI membaca dokumen perdagangan seperti invoice, packing list, B/L, sertifikat asal, dan izin impor,
-> termasuk yang ada derau hasil scan.
-> Jenis dokumen diklasifikasi dengan **TF-IDF dan Logistic Regression**, akurasinya **97,8%** pada 180 dokumen uji.
-> Isinya diekstraksi, misalnya kode HS, nilai, berat, dan nomor B/L, lalu dicek dengan **aturan R1 sampai R7**.
-> Contohnya, SHP-003 dinyatakan **belum lengkap** karena kurang Persetujuan Impor dan sertifikat asal, sehingga SmartPort
-> diberi tahu dan V002 berstatus pending. SHP-005 lengkap, dengan selisih berat 0,8% yang masih dalam toleransi."
+**Slide 17 · Membaca dokumen** · 1:00
+> "Di ImportExport, AI-nya bertugas **membaca dokumen** seperti invoice, daftar isi kemasan, dan surat keterangan asal,
+> termasuk hasil scan yang agak kotor. AI menebak ini dokumen apa, lalu mengambil data penting seperti kode barang,
+> nilai, dan berat. Tebakan jenis dokumennya benar **97,8%**.
+> Setelah itu ada tujuh aturan pengecekan. Misalnya, jumlah barang di invoice harus sama dengan di daftar kemasan.
+> Dari situ ketahuan SHP-003 belum lengkap karena kurang izin impor dan surat asal barang, jadi dermaga diberi tahu supaya
+> kapalnya ditunda dulu."
 
-**Slide 18 · Skor risiko yang bisa dijelaskan** · 1:00
-> "Dokumen yang lengkap lalu dinilai risikonya oleh Bea Cukai dengan **Isolation Forest**, model deteksi anomali,
-> digabung aturan kebijakan P1 sampai P9. Hasilnya bukan hanya skor, tapi **rekomendasi jalur beserta alasannya**.
-> ROC-AUC-nya **0,927**, recall untuk jalur kuning dan merah **89,7%**, dan precision jalur merah **98,4%**.
-> Contohnya, SHP-006 direkomendasikan **merah** karena nilainya hanya 29% dari referensi, sedangkan SHP-002 hijau karena
-> tidak ada aturan yang terpicu. Fiturnya antara lain rasio nilai terhadap referensi HS, risiko negara asal, skor
-> importir, dan konsistensi dokumen."
+**Slide 18 · Menilai risiko di Bea Cukai** · 1:00
+> "Dokumen yang lengkap lalu dinilai Bea Cukai. AI-nya belajar dari 3.000 laporan impor lama untuk mengenali mana yang
+> **tidak biasa**, ditambah sembilan aturan kebijakan. Hasilnya bukan cuma skor, tapi **saran jalur beserta alasannya**.
+> Seberapa bagus? Dari kiriman yang memang bermasalah, sekitar **9 dari 10** berhasil ditandai. Dan kalau AI bilang
+> merah, **98%** memang bermasalah.
+> Contohnya SHP-006: disarankan merah karena nilainya cuma 29% dari harga wajar. Sedangkan SHP-002 hijau, karena tidak
+> ada yang mencurigakan."
 
-**Slide 19 · Negosiasi dermaga dan mediasi** · 1:15
-> "Terakhir, bagaimana SmartPort dan OceanLine sepakat. Mereka bernegosiasi dengan **alternating offers**, maksimal
-> 3 ronde. Di ronde 1 SmartPort menawarkan opsi A, yang paling menguntungkan bagi terminal. OceanLine menghitung
-> kerugiannya: 37,7 juta untuk A, hanya 15 juta untuk C, jadi ia membalas dengan **opsi C**, yaitu menambah satu mobile
-> crane. Di ronde 2 batas konsesi SmartPort turun, C masih di atas batas ruginya, jadi **disepakati**.
-> Menariknya, opsi C juga **terbaik untuk seluruh ekosistem**: skor 209,6 dibanding 217,0.
-> Kalau buntu, seperti di skenario S8, SmartPort meminta mediasi. Control Center meminta nilai utilitas kedua pihak
-> secara privat dan memilih opsi dengan **Nash bargaining**, dan hasilnya tetap opsi C. Untuk truk, ImportExport dan
-> GlobalCargo memakai **Contract Net**: minta penawaran, menawarkan, menerima."
+**Slide 19 · Tawar-menawar dan penengah** · 1:15
+> "Terakhir, bagaimana dermaga dan perusahaan kapal bisa sepakat. Caranya mirip **tawar-menawar di pasar**, maksimal tiga
+> ronde. SmartPort menawarkan pilihan A, yang paling untung buat dermaga. Tapi bagi OceanLine, pilihan A bikin rugi
+> 37,7 juta karena kapalnya lama menunggu. Jadi OceanLine menawar balik minta pilihan C, yaitu menambah satu crane supaya
+> bongkar muatnya lebih cepat; ruginya cuma 15 juta. Di ronde kedua SmartPort mau mengalah, karena biaya crane-nya masih
+> dalam batas. Sepakat di C.
+> Menariknya, pilihan C ternyata juga **paling baik untuk seluruh pelabuhan**, bukan cuma untuk OceanLine.
+> Kalau tawar-menawarnya buntu, Control Center turun tangan sebagai **penengah**. Ia menanyakan untung-rugi kedua pihak
+> secara rahasia, lalu memilih yang paling adil. Hasilnya tetap pilihan C."
 
-> **→ serahkan ke Syakirah:** "Agar semua keputusan ini bisa dibandingkan dan dilihat langsung, Syakirah akan
-> menjelaskan ukuran bersamanya, lalu memandu demo."
+> **→ serahkan ke Syakirah:** "Lalu bagaimana kita tahu semua keputusan ini memang membuat pelabuhan lebih baik? Syakirah
+> akan menjelaskan cara kami mengukurnya, lalu membuka demo."
 
 ---
 
 ### Blok 5 · Syakirah · slide 20–21 · 1½ menit, lalu demo
 
-**Slide 20 · Objektif global J** · 0:45
-> "Terima kasih, Adit. Ukuran bersamanya adalah **J**, makin kecil makin baik. J menggabungkan empat hal: **biaya**
-> dengan bobot 0,4, **waktu** tunggu kapal dan kontainer menumpuk dengan bobot 0,3, **risiko** dengan bobot 0,2, dan
-> dikurangi **kualitas**, yaitu rasio kontainer tepat waktu, dengan bobot 0,1. Pembaginya adalah nilai kondisi normal,
-> jadi tiap suku bernilai sekitar 1. Utilitas tiap perusahaan tetap dihitung, dan setiap kesepakatan harus tetap di
-> atas batas minimum masing-masing perusahaan."
+**Slide 20 · Nilai rapor pelabuhan (J)** · 0:45
+> "Terima kasih, Adit. Supaya bisa dibandingkan, kami butuh **satu angka** yang menggambarkan kondisi seluruh pelabuhan,
+> semacam **nilai rapor pelabuhan**. Kami namakan **J**.
+> J dihitung dari empat hal: berapa **biaya** yang keluar, berapa lama kapal dan kontainer **menunggu**, seberapa besar
+> **risikonya**, dan berapa banyak barang yang **sampai tepat waktu**. Biaya kami beri bobot paling besar.
+> Bedanya dengan rapor sekolah, **makin kecil J, makin baik**, karena yang diukur adalah kerugian. Di hari normal, nilai J
+> sekitar 0,58. Kalau ada gangguan, J naik; tugas agen adalah menahan supaya J tidak naik terlalu tinggi.
+> Tapi kami juga tetap menghitung untung-rugi setiap perusahaan. Jadi tidak boleh ada kesepakatan yang bagus untuk
+> pelabuhan tapi merugikan satu perusahaan melewati batasnya."
 
-**Slide 21 · Schema mapping** · 0:45
-> "Agar J bisa dihitung dari lima format yang berbeda, kami memakai `schema_mapping.py`: satu adapter per perusahaan
-> yang menerjemahkan format asli ke satu model kanonik, yaitu waktu dalam jam sejak awal simulasi, nama snake_case, dan
-> uang dalam juta rupiah. Contohnya, `predictedEtaUtc` dari OceanLine menjadi `eta_h = 12.0`, dan status `RILIS` dalam
-> XML ImportExport menjadi `customs_status = RELEASED`. Dengan begitu Control Center bisa membandingkan semuanya tanpa
-> membuka database mereka. Cukup teorinya; sekarang kita lihat langsung. Setiap agen akan didemokan oleh anggota yang
-> membangunnya."
+**Slide 21 · Penerjemah data** · 0:45
+> "Masalahnya, untuk menghitung J kita perlu data dari lima perusahaan yang 'bahasanya' beda-beda tadi. Jadi kami membuat
+> **penerjemah**: satu untuk setiap perusahaan. Penerjemah ini mengubah semua data ke satu format yang sama: jam dihitung
+> dari awal simulasi, dan uang dalam juta rupiah.
+> Contohnya, jam tiba dari OceanLine yang ditulis dalam waktu internasional, diubah menjadi 'jam ke-12'. Status 'RILIS' dari
+> data XML importir, diubah menjadi 'sudah dirilis'. Dengan begitu Control Center bisa membandingkan semuanya tanpa
+> membuka database mereka.
+> Cukup teorinya, sekarang kita lihat langsung. Setiap agen akan didemokan oleh anggota yang membuatnya."
 
-**Slide 22 · Demo** · 9:00 → lihat **bagian 3**. Syakirah membuka demo dari Control Center, lalu bergiliran ke
-Amel, Jovi, Amar, Adit, dan Iko. Iko menutup demo dan menyerahkan ke Amel untuk slide 23.
+**Slide 22 · Demo** · 9:00 → lihat **bagian 3**. Syakirah membuka demo dari Control Center, lalu bergiliran ke Amel,
+Jovi, Amar, Adit, dan Iko. Iko menutup demo dan menyerahkan ke Amel untuk slide 23.
 
 ---
 
 ### Blok 6 · Amel · slide 23–28 · 4½ menit
 
-**Slide 23 · 27 run evaluasi** · 0:30
-> "Terima kasih, Iko. Tadi kita melihat satu skenario. Untuk evaluasi, kami menjalankan **9 skenario dikali 3 strategi, total 27 run**, sebagai
-> simulasi multi-agen sungguhan lewat HTTP. Skenarionya dari kondisi normal, badai, dokumen susulan, crane rusak, banjir,
-> truk ditarik, nota intelijen, gabungan semuanya, sampai negosiasi alot. Tiga strateginya: **jadwal tetap**, **tiap
-> perusahaan atur sendiri**, dan **kerja sama ekosistem**."
+**Slide 23 · Bagaimana kami menguji** · 0:30
+> "Terima kasih, Iko. Tadi kita melihat satu kejadian. Untuk membuktikan secara adil, kami mengulang simulasi **27 kali**:
+> 9 jenis kejadian, mulai dari hari normal, badai, crane rusak, banjir, sampai semuanya terjadi sekaligus. Setiap kejadian
+> dijalankan dengan tiga cara kerja: **rencana kaku** yang tidak berubah walau ada masalah, **masing-masing mengurus
+> dirinya sendiri**, dan **bekerja sama**."
 
-**Slide 24 · Collaborative selalu terbaik atau seri** · 0:45
-> "Hasilnya: kerja sama **selalu terbaik atau seri** di semua skenario. Dibanding jadwal tetap, rata-rata **21% lebih
-> baik** pada skenario gangguan. Dibanding tiap perusahaan atur sendiri, **28,1% lebih baik** di sembilan skenario.
-> Dan **nol pelanggaran kepatuhan** di 27 run."
+**Slide 24 · Bekerja sama selalu paling baik atau sama baik** · 0:45
+> "Hasilnya, cara bekerja sama **tidak pernah kalah** di semua kejadian. Dibanding rencana kaku, nilai rapor pelabuhannya
+> rata-rata **21% lebih baik** saat ada gangguan. Dibanding masing-masing mengurus dirinya sendiri, **28% lebih baik**.
+> Dan di 27 percobaan itu, **tidak ada satu pun pelanggaran aturan**."
 
 **Slide 25 · Apa yang kami pelajari** · 1:00
-> "Ada empat pelajaran.
-> **Optimasi lokal saja tidak cukup**: bahkan di kondisi normal, keputusan egois SmartPort dan GlobalCargo menimbulkan
-> denda importir **Rp75,7 juta**.
-> **Jadwal statis rapuh**: di S6, saat Bea Cukai menahan barang, urutan truk yang beku membuat denda **Rp281,5 juta**;
-> dengan kerja sama, jadwal diatur ulang dan dendanya **nol**.
-> **Mediasi menjaga kualitas**: di S8 negosiasi buntu 3 ronde, dan Control Center tetap memilih opsi C.
-> Dan kami jujur soal **trade-off**: di S7, persentase tepat waktu kerja sama 67,4%, sedikit di bawah atur sendiri
-> 71,7%, tapi denda tertimbangnya **enam kali lebih kecil**: 85,4 dibanding 504,3 juta."
+> "Ada empat hal yang kami pelajari.
+> **Satu**, mengurus diri sendiri saja tidak cukup. Bahkan di hari normal, kalau dermaga dan perusahaan truk hanya
+> memikirkan untungnya sendiri, importir kena denda **75,7 juta** karena barangnya telat.
+> **Dua**, rencana kaku itu rapuh. Waktu Bea Cukai menahan satu kiriman, jadwal truk yang tidak bisa berubah membuat
+> denda **281,5 juta**. Kalau bekerja sama, jadwalnya diatur ulang dan **dendanya nol**.
+> **Tiga**, penengah itu penting. Waktu tawar-menawar buntu tiga ronde, Control Center tetap bisa memilih jalan keluar
+> yang baik.
+> **Empat**, kami jujur soal kekurangannya. Di hari paling kacau, persentase barang tepat waktu dengan cara bekerja sama
+> sedikit lebih rendah, **67% dibanding 72%**. Tapi total dendanya **enam kali lebih kecil**, karena yang didahulukan
+> adalah barang yang paling mahal kalau telat."
 
-**Slide 26 · Pengujian dan tata kelola** · 0:45
-> "Semua ini kami uji secara otomatis. Ada **18 test, semuanya lulus**: 12 unit test algoritma tanpa server, seperti MIP
-> tidak tumpang tindih, Dijkstra memutar rute, dan akurasi NLP, serta 6 test integrasi lintas server, termasuk
-> governance 403/401, mediasi S8, keputusan manusia di Bea Cukai, dan proteksi endpoint Control Center.
-> Tata kelola AI-nya mengikuti **NIST AI RMF**: Govern lewat `governance.json` dan peran, Map lewat batasan AI di setiap
-> perusahaan, Measure lewat metrik model dan KPI, dan Manage lewat human-in-the-loop dan audit hash-chain."
+**Slide 26 · Pengujian dan aturan main AI** · 0:45
+> "Semua ini kami uji secara otomatis dengan **104 tes**, dan semuanya lulus. Sebagian besar menguji bagian-bagian kecil,
+> misalnya jadwal dermaga tidak boleh bentrok, rute harus bisa dialihkan saat banjir, dan AI pembaca dokumen tidak boleh
+> rusak walau diberi teks acak. Sisanya menjalankan seluruh sistem sekaligus: memastikan pihak yang tidak berhak ditolak,
+> tawar-menawar berjalan, dan Bea Cukai tidak bisa merilis barang tanpa petugas.
+> Untuk aturan main AI-nya, kami mengikuti panduan dari lembaga standar Amerika, NIST: ada aturan akses tertulis di
+> setiap perusahaan, batasan apa yang boleh dilakukan AI, ukuran kinerja yang jelas, dan manusia tetap memegang
+> keputusan penting."
+>
+> *(Catatan: slide 26 masih menulis "18 passed". Angka terbaru di `main`: **104 passed** (82 tanpa server + 22 dengan server), dicek 02/12/2026.)*
 
-**Slide 27 · Keterbatasan dan pengembangan** · 0:45
-> "Kami juga jujur tentang apa yang belum dibuktikan. Datanya **sintetis**, jadi KPI menggambarkan perilaku sistem, bukan
-> kinerja pelabuhan nyata. Simulasinya berbasis rencana, bukan eksekusi fisik detik demi detik. A2A dan MCP hanya
-> sebagian konsepnya. Dan API key-nya statis untuk demo; produksi butuh OAuth2 atau mTLS.
-> Ke depan, kami ingin memakai LLM untuk penjelasan keputusan dan membaca dokumen tak terstruktur, reinforcement
-> learning untuk strategi negosiasi, optimasi terintegrasi dermaga–lapangan–truk, serta data AIS nyata."
+**Slide 27 · Keterbatasan dan rencana ke depan** · 0:45
+> "Tentu prototipe ini masih punya keterbatasan. Datanya **buatan**, bukan data pelabuhan sungguhan, jadi angkanya
+> menunjukkan bagaimana sistem berperilaku, bukan kinerja pelabuhan nyata. Simulasinya juga masih berupa rencana, belum
+> menggerakkan crane atau truk sungguhan. Dan sistem keamanannya masih versi demo.
+> Ke depan, kami ingin menambahkan AI yang bisa menjelaskan keputusannya dengan bahasa sehari-hari, agen yang belajar
+> tawar-menawar dari pengalaman, dan memakai data posisi kapal yang asli."
 
 **Slide 28 · Kesimpulan** · 0:45
-> "Sebagai kesimpulan, ada tiga hal.
-> **Satu**, agen dari perusahaan yang sangat berbeda bisa berkoordinasi tanpa membuka database masing-masing.
-> **Dua**, kerja sama lewat negosiasi dan objektif global lebih baik: 21% dibanding jadwal tetap, 28% dibanding optimasi
-> lokal.
-> **Tiga**, otonomi tiap perusahaan tetap terjaga, dan keputusan kepabeanan tetap di tangan manusia.
-> Semua perusahaan di sini fiktif dan datanya sintetis. Terima kasih. Kami persilakan Bapak/Ibu untuk bertanya."
+> "Jadi, kesimpulannya ada tiga.
+> **Satu**, perusahaan yang sistemnya sangat berbeda tetap bisa bekerja sama lewat agen, tanpa harus membuka database
+> masing-masing.
+> **Dua**, kalau agen-agennya mau berunding dan memikirkan kepentingan bersama, hasilnya lebih baik: **21%** dibanding
+> rencana kaku, dan **28%** dibanding mengurus diri sendiri.
+> **Tiga**, setiap perusahaan tetap bebas mengatur dirinya, dan keputusan Bea Cukai tetap di tangan manusia.
+> Terima kasih. Kami persilakan kalau ada pertanyaan."
 
 ---
 
-## 3. Skrip demo (slide 22) · 9 menit · tiap orang mendemokan agennya sendiri
+## 3. Demo (slide 22) · 12½ menit · tiap orang menunjukkan fitur agennya sendiri
 
-**Persiapan:** ikuti bagian 2 di `docs/PANDUAN_DEMO.md` (termasuk Amel menyalakan sakelar "Saya yang memutuskan" di
-OceanLine sebelum demo, dan mematikannya lagi setelah presentasi).
+**Langkah klik, isian, hasil yang muncul, dan kalimat penjelasan setiap fitur ada di `docs/PANDUAN_DEMO.md` bagian 3.**
+Ringkasannya:
 
-**Alur demo:** satu skenario (S1, kapal telat karena badai) diikuti dari hulu ke hilir. Setiap orang membuka tab
-dashboard-nya, menjelaskan **apa yang dilihat, diputuskan, dan dikirim agennya**, lalu menyerahkan ke pemilik agen
-berikutnya.
+| # | Pembicara | Fitur yang ditunjukkan (tab) | Durasi |
+|---|---|---|---|
+| 1 | **Syakirah** · Control Center | Menjalankan kejadian S1 (Jalankan Skenario) · percakapan antar-agen (Percakapan Agen) · papan skor pelabuhan (Ringkasan Ekosistem) · alasan setiap keputusan (Jejak Keputusan AI) | 2:00 |
+| 2 | **Amel** · OceanLine | Prediksi jam tiba + alasannya (Kapan Tiba?) · simulasi cuaca · peta kapal jalan/satelit (Di Mana Kapalnya?) · karyawan mengambil alih tawar-menawar (Jadwal Sandar) | 2:00 |
+| 3 | **Jovi** · SmartPort | Tawar-menawar dari sisi dermaga · jadwal sebelum/sesudah (Jadwal Berubah Apa?) · simulasi jadwal (Coba Atur Ulang) · kontainer siap diambil | 2:00 |
+| 4 | **Amar** · GlobalCargo | Jadwal truk yang menyesuaikan sendiri · rute tercepat (Rute Jalan) · peringatan dini peluang telat (Risiko Telat (AI)) · armada & kontrak | 2:00 |
+| 5 | **Adit** · ImportExport | Cek kelengkapan dokumen SHP-003 · AI pembaca dokumen (Cek Dokumen dengan AI) · persetujuan truk ekspres & kontrak (Persetujuan & Truk) · data XML (Untuk Teknisi) | 2:00 |
+| 6 | **Iko** · Customs | Antrian petugas + penjelasan AI · keputusan wajib beralasan (SHP-006 ditahan, SHP-002 disetujui) · cek silang 3 sumber & "apa yang mengubah jalur" (web app `/ui/`) · riwayat keputusan | 2:30 |
 
-### Demo 1 · Syakirah · 🌐 Control Center (8500) · 1:30
-**Lakukan:** tab **Jalankan Skenario** → pilih **S1 – Cuaca buruk**, strategi **Kerja sama ekosistem**, jeda **0,4 dtk**,
-proxy petugas **ON** → **▶️ Reset & jalankan skenario** → nyalakan perbarui otomatis di panel kiri → buka tab
-**Percakapan Agen**.
-> "Agen di Control Center adalah koordinator. Ia tidak memerintah perusahaan, tapi menjadi jalur pesan dan penengah.
-> Saya suntikkan gangguan: badai membuat kapal V001 telat 4 jam. Di diagram ini terlihat pesan yang mengalir antar-agen
-> secara langsung: OceanLine mendeteksi kapal telat, SmartPort mengirim tawaran jadwal baru. Tawaran itu sekarang
-> menunggu keputusan karyawan OceanLine. Amel, silakan."
-
-### Demo 2 · Amel · 🚢 OceanLine (8501) · 1:15
-**Lakukan:** tab **Kapan Tiba?** → kartu V001, lalu "Coba sendiri" (badai 3,6 m / 35 knot → Hitung; tenang 1,0 m /
-10 knot → Hitung). Lalu tab **Jadwal Sandar** → kotak "Tawaran masuk dari SmartPort" → isi pesan → **↩️ Tawar balik:
-minta opsi C**. *(Sakelar "Saya yang memutuskan" sudah dinyalakan Amel saat persiapan.)*
-> "Agen prediksi OceanLine yang pertama sadar ada masalah: V001 diperkirakan telat sekitar 4 jam, dari 08:00 menjadi
-> 12:00. Kalau saya isi badai, hasilnya telat 4,1 jam; kalau tenang, hanya sekitar setengah jam. Agen negosiasi kami
-> biasanya memutuskan sendiri, tapi hari ini saya mengambil alih sebagai karyawan. SmartPort menawarkan opsi A yang
-> membuat kami rugi Rp37,7 juta; AI menyarankan minta opsi C yang hanya Rp15 juta. Saya tawar balik minta opsi C.
-> Jovi akan menunjukkan bagaimana SmartPort menanggapinya."
-
-> Input lengkap, hasil yang muncul, dan skrip penjelasan setiap agen ada di **`docs/PANDUAN_DEMO.md`**.
-
-### Demo 3 · Jovi · ⚓ SmartPort (8502) · 1:30
-**Lakukan:** tab **Tawar-menawar** → buka negosiasi S1. Lalu tab **Jadwal Berubah Apa?**.
-> "Begitu peringatan datang, agen penjadwal dermaga SmartPort menghitung ulang dengan MIP dan menemukan tiga opsi.
-> Di sini terlihat tawar-menawarnya: kami menawarkan opsi A, OceanLine membalas dengan opsi C yang menambah satu crane,
-> dan di ronde kedua kami setuju. Di tab ini terlihat jadwal sebelum dan sesudah: V001 mendapat crane tambahan dan tidak
-> telat berangkat, dan kapal lain tidak perlu menunggu lama. Agen yard kami lalu mengabarkan jam kontainer siap diambil
-> ke GlobalCargo."
-
-### Demo 4 · Amar · 🚚 GlobalCargo (8503) · 1:15
-**Lakukan:** tab **Jadwal Truk** → tunjukkan versi jadwal terbaru. Lalu tab **Rute Jalan** atau **Risiko Telat (AI)**.
-> "Agen GlobalCargo menerima kabar jam kontainer siap yang baru, lalu langsung menjadwal ulang truk dengan VRPTW. Di sini
-> terlihat setiap truk dan kontainer yang dibawanya. Rutenya dihitung dengan Dijkstra di tab Rute Jalan, dan di tab
-> Risiko Telat, model AI kami memperkirakan kontainer mana yang berisiko terlambat. Kontainer yang dendanya paling besar
-> bagi importir didahulukan, karena dalam mode kerja sama ImportExport membagikan prioritasnya. Adit akan menunjukkan
-> dari sisi importir."
-
-### Demo 5 · Adit · 📦 ImportExport (8504) · 1:15
-**Lakukan:** tab **Dokumen Sudah Lengkap?** → tunjukkan SHP-003 belum lengkap. Lalu tab **Cek Dokumen dengan AI**
-(tempel satu contoh dokumen). Bila sempat, tab **Untuk Teknisi** → data mentah XML.
-> "Agen dokumen ImportExport membaca dokumen pengiriman dengan NLP. Di sini terlihat SHP-003 belum lengkap karena kurang
-> Persetujuan Impor dan sertifikat asal, sehingga SmartPort diberi tahu dan kapal V002 berstatus pending. Di tab ini
-> saya bisa menempel satu dokumen dan AI langsung mengenali jenis dokumennya serta isinya. Untuk yang lengkap, agen kami
-> menyusun deklarasi impor dan mengirimnya ke Bea Cukai. Dan perhatikan, API kami memakai XML berbahasa Indonesia,
-> berbeda dari perusahaan lain. Iko akan menunjukkan apa yang terjadi di Bea Cukai."
-
-### Demo 6 · Iko · 🛃 Customs (8505) · 2:15
-**Lakukan:** di Control Center (8500), tab **Jalankan Skenario** → matikan **proxy petugas** → jalankan **S0**. Lalu
-buka Customs (8505) → tab **Antrian Petugas**, atau web app `http://127.0.0.1:8005/ui/`. Tahan **SHP-006** (isi
-alasan), setujui **SHP-002**. Bila sempat, tab **Riwayat Keputusan**.
-> "Agen risiko Bea Cukai hanya boleh merekomendasikan. Untuk membuktikannya, saya matikan petugas simulasi, jadi
-> semua deklarasi menunggu keputusan manusia. Ini antrian petugas. SHP-006 direkomendasikan **merah** karena nilainya
-> hanya 29% dari referensi, dan AI menunjukkan alasannya. Kalau saya tahan tanpa alasan, sistem meminta alasan dulu.
-> SHP-002 direkomendasikan hijau, saya setujui, dan keputusan ini langsung memicu rilis ke SmartPort dan penjadwalan
-> ulang truk di GlobalCargo. Semua keputusan tercatat di riwayat dan audit."
->
-> **→ serahkan ke Amel:** "Itu satu skenario dari hulu ke hilir. Bagaimana di seluruh 27 run? Amel akan menjelaskan
-> hasil evaluasinya."
+**Persiapan:** ikuti bagian 2 di `docs/PANDUAN_DEMO.md`, termasuk Amel menyalakan sakelar "Saya yang memutuskan" di
+OceanLine sebelum demo dan mematikannya lagi setelah presentasi.
 
 **Kalau demo macet:** pemilik agen yang sedang tampil menjelaskan dari screenshot dashboard-nya di `docs/screenshots/`,
-sementara Syakirah menekan **Reset & jalankan skenario** sekali lagi. Kalau tetap macet, lanjut ke pemilik agen
-berikutnya.
+sementara Syakirah menekan **Reset & jalankan skenario** sekali lagi. Kalau tetap macet, lanjut ke orang berikutnya.
 
-**Kalau waktu tinggal 15 menit:** demo masing-masing cukup 45 detik (satu tab saja); slide 13, 20, dan 21 cukup dua
-kalimat; slide 23–25 cukup slide 24.
+**Kalau waktu tinggal 15–20 menit:** setiap pembicara demo cukup menunjukkan **fitur 1 dan 2** saja (±1 menit per
+orang); slide 13, 20, dan 21 cukup dua kalimat; slide 23–25 cukup slide 24.
 
 ---
 
@@ -415,3 +379,4 @@ mempersilakan pertanyaan dan menunjuk siapa yang menjawab.
 | 7 | "Streamlit 8500–8505, login per role" | "login satu peran per dashboard" |
 | 12 | "Role selain Customs Officer / Supervisor ditolak (HTTP 403)" | "Role selain Customs Officer ditolak (HTTP 403)" |
 | 22 | Demo dibawakan satu orang dengan nama tab lama (Komunikasi Agen, Negosiasi, Decision Trace, KPI & Evaluasi) | Demo bergiliran 6 pemilik agen (bagian 3) dengan nama tab baru di tiap dashboard |
+| 26 | "18 passed" · Unit 12 · Integrasi 6 | "104 passed" · 82 tanpa server · 22 dengan server |
