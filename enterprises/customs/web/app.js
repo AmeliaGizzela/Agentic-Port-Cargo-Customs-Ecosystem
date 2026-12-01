@@ -392,13 +392,16 @@ async function pageModel() {
 
 /* ------------------------------------------------------------------ halaman: pesan A2A */
 async function pageMessages() {
-  setCrumbs([["Ekosistem", "#/pesan"], ["Pesan A2A", ""]], `<span>Diperbarui otomatis tiap 5 detik</span>`);
+  setCrumbs([["Ekosistem", "#/pesan"], ["Agen & Pesan A2A", ""]], `<span>Diperbarui otomatis tiap 5 detik</span>`);
   const v = $("#view");
   try {
     await loadCommon();
-    const [f, reqs] = await Promise.all([api("GET", "/customs/api/a2a-feed?limit=300"), api("GET", "/customs/api/document-requests")]);
+    const [f, reqs, ag] = await Promise.all([api("GET", "/customs/api/a2a-feed?limit=300"), api("GET", "/customs/api/document-requests"), api("GET", "/agents/status")]);
     const msgs = f.messages.filter((m) => m.sender.startsWith("customs.") || m.receiver.startsWith("customs.")).reverse();
-    v.innerHTML = `<h1>Pesan A2A</h1><p class="sub">Pesan antar-agen yang melibatkan Customs, dari message bus Control Center. Baris ungu = permintaan dokumen verification_agent ke ImportExport.</p>
+    v.innerHTML = `<h1>Agen &amp; Pesan A2A</h1><p class="sub">Dua agen AI Customs dan pesan mereka dengan perusahaan lain lewat message bus Control Center. Baris ungu = permintaan dokumen verification_agent ke ImportExport.</p>
+      <div class="agents">${ag.agents.map((a) => `<div class="agent"><div class="nm">${esc(a.address)} <span class="st ${a.state === "idle" ? "st-ok" : ""}">${esc(a.state)}</span></div>
+        <div class="rl">${esc(a.role)}</div><div class="nums"><span>Pesan diterima <b>${a.handled}</b></span><span>Pesan dikirim <b>${a.sent}</b></span><span>Aktif terakhir <b>${waktu(a.last_active)}</b></span></div>
+        ${a.last_decision ? `<div class="srcv" style="margin-top:8px">Keputusan terakhir: ${esc(typeof a.last_decision === "object" ? (a.last_decision.action || JSON.stringify(a.last_decision)) : a.last_decision)}</div>` : ""}</div>`).join("")}</div>
       ${reqs.requests.length ? `<div class="panel"><div class="ph"><h2>Permintaan dokumen ke ImportExport</h2></div>
         <table class="t"><thead><tr><th>Waktu</th><th>Shipment</th><th>Dokumen</th><th>Cara menyelesaikan</th><th>Oleh</th><th>Pesan</th></tr></thead><tbody>
         ${reqs.requests.map((r) => `<tr><td>${waktu(r.requested_at)}</td><td><b>${esc(r.shipment_ref)}</b></td><td>${esc(r.documents.map((x) => x.document).join(", "))}<div class="srcv">${esc(r.documents.map((x) => x.reason).join("; "))}</div></td>
@@ -436,6 +439,90 @@ async function pageAudit() {
   } catch (e) { v.innerHTML = errBox(e); }
 }
 
+
+/* ------------------------------------------------------------------ halaman: aturan kebijakan */
+async function pageRules() {
+  setCrumbs([["Kecerdasan", "#/model"], ["Aturan Kebijakan", ""]]);
+  const v = $("#view");
+  try {
+    await loadCommon();
+    const [pr, intel, pl] = await Promise.all([api("GET", "/customs/api/policy-rules"), api("GET", "/customs/api/intel"), api("GET", "/customs/api/policy-learning")]);
+    const changed = Object.keys(pl.applied || {}).length;
+    v.innerHTML = `<h1>Aturan Kebijakan</h1><p class="sub">Aturan P1–P9 yang menerjemahkan skor AI menjadi jalur. Aturan MERAH dicek lebih dulu; bila tidak ada, aturan KUNING; bila tidak ada sama sekali → HIJAU.</p>
+      <table class="t"><thead><tr><th>Aturan</th><th>Jalur</th><th>Isi aturan</th></tr></thead><tbody>
+      ${pr.rules.map((x) => `<tr><td><b>${esc(x.id)}</b></td><td>${laneBadge(x.lane)}</td><td>${esc(x.rule)}</td></tr>`).join("")}</tbody></table>
+      <div class="grid2" style="margin-top:18px"><div class="panel"><h3>Target waktu layanan per jalur ${tip(TIP.wait)}</h3>
+        ${Object.entries(pr.lane_hours).map(([k, h]) => `<div class="rule">${laneBadge(k)} ${jam(h)}</div>`).join("")}
+        <div class="rule muted">${esc(pr.note)}</div></div>
+      <div class="panel"><h3>Ambang yang sedang dipakai</h3><div class="rule">${changed ? `Ada ambang yang diubah petugas lewat <a href="#/belajar"><b>Belajar dari Petugas</b></a>.` : "Semua ambang masih default."}</div></div></div>
+      <div class="panel"><h3>Nota hasil intelijen aktif <span class="muted">(rahasia, tidak dibagikan ke perusahaan lain)</span></h3>
+        ${intel.alerts.length ? `<div class="tablewrap">${tableOf(intel.alerts)}</div>` : `<div class="empty">Tidak ada nota intelijen aktif.</div>`}</div>`;
+  } catch (e) { v.innerHTML = errBox(e); }
+}
+
+/* ------------------------------------------------------------------ halaman: data explorer */
+const EXPLORE = [
+  ["Deklarasi", "/customs/api/declarations"], ["Antrian review", "/customs/api/review-queue"],
+  ["Keputusan petugas", "/customs/api/officer/decisions"], ["KPI meja petugas", "/customs/api/officer/kpi"],
+  ["Permintaan dokumen", "/customs/api/document-requests"], ["Manifest (BC 1.1)", "/customs/api/manifests"],
+  ["Status deklarasi (shared)", "/customs/api/shared/declaration-status"], ["KPI (shared)", "/customs/api/shared/kpi"],
+  ["Agent card (A2A)", "/.well-known/agent-card.json"],
+];
+function tableOf(rows) {
+  if (!rows.length) return `<div class="empty">Kosong.</div>`;
+  const cols = [...new Set(rows.flatMap((r) => Object.keys(r)))].slice(0, 14);
+  const cell = (x) => (x !== null && typeof x === "object" ? JSON.stringify(x) : x);
+  return `<table class="t"><thead><tr>${cols.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>
+    ${rows.map((r) => `<tr>${cols.map((c) => `<td class="srcv">${esc(cell(r[c]))}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+}
+function firstList(d) {
+  if (Array.isArray(d)) return d;
+  if (d && typeof d === "object") {
+    for (const k of Object.keys(d)) if (Array.isArray(d[k]) && d[k].length && typeof d[k][0] === "object") return d[k];
+    if (d.Data) return firstList(d.Data);
+    if (Object.values(d).every((x) => x === null || typeof x !== "object")) return [d];
+  }
+  return null;
+}
+S.explore = 0;
+async function pageData() {
+  setCrumbs([["Ekosistem", "#/pesan"], ["Data Explorer", ""]]);
+  const v = $("#view");
+  try {
+    await loadCommon();
+    const [label, path] = EXPLORE[S.explore];
+    const raw = await api("GET", path);
+    const rows = firstList(raw);
+    v.innerHTML = `<h1>Data Explorer</h1><p class="sub">Endpoint asli Customs (format data milik Customs sendiri). Perusahaan lain hanya membaca endpoint <i>shared</i> sesuai daftar akses governance.</p>
+      <div class="explorer"><div class="list">${EXPLORE.map(([l], i) => `<button class="${i === S.explore ? "on" : ""}" onclick="S.explore=${i};pageData()">${esc(l)}</button>`).join("")}</div>
+      <div><div class="call">GET ${esc(S.cfg.api_url || "")}${esc(path)} &nbsp;(header X-API-Key)</div>
+        ${rows ? `<h3>Tabel · ${esc(label)} <span class="muted">(${rows.length} baris)</span></h3><div class="tablewrap">${tableOf(rows)}</div>` : ""}
+        <details ${rows ? "" : "open"}><summary><b>Respons asli (JSON)</b></summary><pre>${esc(JSON.stringify(raw, null, 2))}</pre></details></div></div>`;
+  } catch (e) { v.innerHTML = errBox(e); }
+}
+
+/* ------------------------------------------------------------------ koneksi Control Center */
+const RUN_ST = { RUNNING: ["var(--blue)", "berjalan"], DONE: ["var(--green)", "selesai"], ERROR: ["var(--red)", "gagal"] };
+async function ecoBar() {
+  const cc = (S.cfg.ecosystem || []).find((x) => x.id === "control_center");
+  const go = cc ? `<a class="go" href="${esc(cc.url)}" target="_top">← Kembali ke Control Center</a>` : "";
+  let html;
+  try {
+    const e = await api("GET", "/customs/api/ecosystem-status");
+    if (!e.control_center) html = `<span class="dot" style="background:var(--red)"></span>Control Center (port 8000) tidak menjawab · Customs tetap bisa dipakai sendiri`;
+    else if (!e.run) html = `<span class="dot" style="background:var(--muted)"></span>Terhubung ke Control Center · belum ada skenario · waktu simulasi <b>${clockH(e.sim_time_h)}</b>`;
+    else {
+      const [c, t] = RUN_ST[e.run.status] || ["var(--muted)", e.run.status];
+      html = `<span class="dot" style="background:${c}"></span>Skenario <b>${esc(e.run.scenario)}</b> · strategi ${esc(e.run.strategy)} · ${t}${e.run.status === "RUNNING" && e.run.step ? " (" + esc(e.run.step) + ")" : ""} · waktu simulasi <b>${clockH(e.sim_time_h)}</b>`;
+    }
+  } catch (err) { html = `<span class="dot" style="background:var(--red)"></span>${esc(err.message)}`; }
+  $("#ecobar").innerHTML = html + go;
+}
+function ecoLinks() {
+  const l = S.cfg.ecosystem || [];
+  $("#eco-links").innerHTML = `<div class="grp">Perusahaan lain</div>` + l.map((x) => `<a class="${x.id === "control_center" ? "cc" : ""}" href="${esc(x.url)}" target="_top">${esc(x.name)}<span class="ext">↗</span></a>`).join("");
+}
+
 /* ------------------------------------------------------------------ router */
 function route() {
   const h = location.hash || "#/";
@@ -443,7 +530,7 @@ function route() {
   document.querySelectorAll("#nav a").forEach((a) => a.classList.toggle("on", a.dataset.r === (page || "home") || (page === "deklarasi" && a.dataset.r === "antrian")));
   clearInterval(S.timer);
   const map = { "": pageHome, antrian: () => pageList("antrian"), semua: () => pageList("semua"), riwayat: pageHistory,
-    belajar: pageLearn, model: pageModel, pesan: pageMessages, audit: pageAudit };
+    belajar: pageLearn, model: pageModel, aturan: pageRules, pesan: pageMessages, data: pageData, audit: pageAudit };
   if (page === "deklarasi" && arg) return pageDetail(decodeURIComponent(arg));
   const fn = map[page || ""] || pageHome;
   fn();
@@ -458,6 +545,7 @@ async function boot() {
   if (saved) { S.user = saved; start(); } else $("#login").classList.remove("hidden");
   $("#login-form").onsubmit = (ev) => { ev.preventDefault(); S.user = $("#login-name").value.trim() || "demo.customs"; try { localStorage.setItem("customs_user", S.user); } catch (e) { /* */ } start(); };
   window.addEventListener("hashchange", route);
+  ecoLinks(); ecoBar(); setInterval(ecoBar, 5000);
   $("#search").addEventListener("keydown", (ev) => { if (ev.key === "Enter") { S.q = ev.target.value; location.hash = "#/semua"; route(); } });
   $("#auto-toggle").onchange = async (ev) => {
     try { await api("POST", "/admin/config", { auto_officer: ev.target.checked }); toast(ev.target.checked ? "Proxy petugas tersimulasi AKTIF (untuk evaluasi KPI)." : "Petugas manusia yang memutuskan."); route(); }
