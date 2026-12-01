@@ -75,6 +75,9 @@ with tabs[1]:
             df = pd.DataFrame([{"Kapal": r["vessel_id"], "Dermaga": r["berth_id"],
                                 "start_h": tu.from_local(r["start_time"]), "end_h": tu.from_local(r["end_time"]),
                                 "Status": r["status"]} for _, r in sub.iterrows()])
+            if df.empty:  # ui.gantt butuh kolom start_h/end_h; versi tanpa baris jadwal akan crash
+                col.info(f"Versi {ver} tidak memiliki jadwal sandar (kosong).")
+                continue
             col.plotly_chart(ui.gantt(df, "start_h", "end_h", "Dermaga", "Kapal", text="Kapal", title=f"Versi {ver}",
                                       height=300), width="stretch")
         note = metas[metas["plan_version"] == b]["note"].iloc[0]
@@ -107,6 +110,8 @@ with tabs[2]:
                 st.plotly_chart(ui.gantt(df, "start_h", "end_h", "Dermaga", "Kapal", text="Kapal",
                                          title="Hasil what-if"), width="stretch")
                 st.caption(f"Variabel biner: {res.get('n_vars', '-')}, kendala: {res.get('n_constraints', '-')}")
+            elif res:  # solver jalan tetapi tidak ada jadwal layak (mis. kapal tidak muat di horizon 48 jam)
+                st.warning(f"Optimizer tidak menemukan jadwal sandar yang layak. Status solver: {res.get('status')}")
     with st.expander("Formulasi MIP"):
         st.latex(r"\min \sum_{v,b,t} c_{vbt}\,x_{vbt}\quad \text{s.t.}\ \sum_{b,t}x_{vbt}=1\ \forall v,\ "
                  r"\sum_{v}\sum_{t'=t-p_{vbt'}+1}^{t}x_{vbt'}\le 1\ \forall b,t,\ x_{vbt}\in\{0,1\}")
