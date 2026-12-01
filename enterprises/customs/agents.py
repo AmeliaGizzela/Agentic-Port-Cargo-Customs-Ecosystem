@@ -236,6 +236,8 @@ class OfficerDesk:
                              (declaration_no, officer, role, decision, lane, notes, tu.to_iso(now), int(simulated),
                               ai["lane"], ai["text"], int(followed), wait_h))
         self.ctx.audit("officer_desk", f"OFFICER_{decision}", {
+            "decision": f"{decision} {d['shipment_ref']} jalur {lane} · AI: {ai['text']} · "
+                        f"{'MENGIKUTI AI' if followed else 'OVERRIDE AI'}" + (" (tersimulasi)" if simulated else ""),
             "declaration_no": declaration_no, "officer": officer, "role": role, "lane": lane, "release_h": rel,
             "simulated_human": simulated, "notes": notes,
             "ai_recommendation": ai["text"], "ai_lane": ai["lane"],
