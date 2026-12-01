@@ -71,6 +71,7 @@ class OfficerDecision(BaseModel):
     officer: str = "Petugas-01"
     final_lane: str | None = None
     notes: str = ""
+    confirm_red: bool = False  # konfirmasi tambahan wajib untuk menyetujui deklarasi jalur MERAH
 
 
 @app.post("/customs/api/officer/decisions", tags=["native"])
@@ -81,9 +82,12 @@ def officer_decision(body: OfficerDecision, x_api_key: str | None = Header(defau
     try:
         with ctx.lock:
             return desk.decide(body.declaration_no, body.decision.upper(), body.officer, x_user_role or "",
-                               body.notes, body.final_lane)
+                               body.notes, body.final_lane.upper() if body.final_lane else None,
+                               confirm_red=body.confirm_red)
     except PermissionError as exc:
         raise HTTPException(403, str(exc))
+    except ValueError as exc:
+        raise HTTPException(422, str(exc))
     except KeyError:
         raise HTTPException(404, "deklarasi tidak ditemukan")
 
