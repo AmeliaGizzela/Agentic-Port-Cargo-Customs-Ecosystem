@@ -44,9 +44,12 @@ def header(eid: str, user: dict | None = None) -> None:
 
 
 def login(eid: str) -> dict | None:
-    """Login & role simulasi (U_i). Tidak ada kredensial nyata."""
+    """Login & role simulasi (U_i). Tidak ada kredensial nyata.
+
+    Tiap dashboard memakai satu role (lihat `roles` di common/config.py); dropdown peran hanya muncul bila role > 1.
+    """
     m = META[eid]
-    roles = m.get("roles", ["Ecosystem Admin", "Auditor"])
+    roles = m.get("roles") or ["Viewer"]
     key = f"user_{eid}"
     with st.sidebar:
         st.markdown(f"### {m['icon']} {m['short']}")
@@ -54,12 +57,18 @@ def login(eid: str) -> dict | None:
             with st.form(f"login_{eid}"):
                 st.caption("Login simulasi (data & pengguna fiktif)")
                 name = st.text_input("Nama pengguna", value=f"demo.{eid}")
-                role = st.selectbox("Peran", roles)
+                if len(roles) == 1:
+                    role = roles[0]
+                    st.text_input("Peran", value=role, disabled=True)
+                else:
+                    role = st.selectbox("Peran", roles)
                 if st.form_submit_button("Masuk", type="primary"):
                     st.session_state[key] = {"name": name, "role": role}
                     st.rerun()
             return None
         user = st.session_state[key]
+        if user.get("role") not in roles:  # sesi lama dengan role yang sudah dihapus
+            user["role"] = roles[0]
         st.success(f"👤 {user['name']}\n\n**{user['role']}**")
         if st.button("Keluar"):
             del st.session_state[key]
