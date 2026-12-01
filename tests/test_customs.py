@@ -4,11 +4,13 @@ Bagian unit berjalan tanpa server. Bagian integrasi butuh ekosistem yang SEDANG 
 (python run_all.py --no-dash) dan otomatis di-skip bila Control Center tidak aktif.
 """
 import time
+from pathlib import Path
 
 import pytest
 import requests
 
 from common.config import API_KEYS, api_url
+from enterprises.customs import insights
 from enterprises.customs.agents import OFFICER_ROLE, OfficerDesk
 
 CC = api_url("control_center")
@@ -236,4 +238,24 @@ def test_advanced_features_connected_to_other_enterprises():
     assert _kpi()["released_without_human_approval"] == 0
     # web app tersedia di server Customs
     assert requests.get(f"{CU}/ui/", timeout=10).status_code == 200
-    assert requests.get(f"{CU}/ui/config.json", timeout=10).json()["role"] == OFFICER_ROLE
+    cfg = requests.get(f"{CU}/ui/config.json", timeout=10).json()
+    assert cfg["role"] == OFFICER_ROLE
+    assert [x["id"] for x in cfg["ecosystem"]][0] == "control_center" and "customs" not in [x["id"] for x in cfg["ecosystem"]]
+    eco = requests.get(f"{CU}/customs/api/ecosystem-status", headers=CU_H, timeout=10).json()
+    assert eco["control_center"] is True and "sim_time_h" in eco
+    for asset in ("style.css", "app.js"):
+        assert requests.get(f"{CU}/ui/static/{asset}", timeout=10).status_code == 200
+
+
+def test_eta_deadline_text_is_indonesian():
+    texts = [insights.eta_deadline({"vessel_id": "V001"}, 0.0, s - 2.0)["text"] for s in (0.0, 1.5, -2.25)]
+    assert texts[0].startswith("Kapal V001 selesai bongkar sekarang")
+    assert "1 jam 30 menit" in texts[1] and "2 jam 15 menit lalu" in texts[2]
+    assert not any("." in t.rstrip(".") for t in texts)
+
+
+def test_customs_dashboard_opens_web_app():
+    """Port 8505 (tautan dari Control Center) langsung menampilkan web app, bukan tampilan Customs kedua."""
+    src = (Path(__file__).resolve().parents[1] / "dashboards" / "app_customs.py").read_text(encoding="utf-8")
+    assert "components.iframe(WEB" in src and 'WEB = f"{api_url(EID)}/ui/"' in src
+    assert "st.tabs(" not in src
