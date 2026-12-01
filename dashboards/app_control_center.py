@@ -13,7 +13,7 @@ import streamlit as st  # noqa: E402
 
 from dashboards import ui_common as ui  # noqa: E402
 from common import schema_mapping as sm  # noqa: E402
-from common.config import ENTERPRISES, RESULTS_DIR, api_url, dash_url  # noqa: E402
+from common.config import CONTROL_CENTER, ENTERPRISES, RESULTS_DIR, api_url, dash_url  # noqa: E402
 from control_center.scenarios import SCENARIOS  # noqa: E402
 
 EID = "control_center"
@@ -22,32 +22,42 @@ ui.setup(EID)
 user = ui.login(EID)
 ui.header(EID, user)
 if not user:
-    st.info("Silakan masuk melalui panel kiri (login simulasi). Role 'Ecosystem Admin' dapat menjalankan skenario.")
+    st.info("Silakan masuk melalui panel kiri (login simulasi sebagai Ecosystem Admin).")
     st.stop()
-admin = user["role"] == "Ecosystem Admin"
 refresh = ui.auto_refresh_toggle("rf_cc", default=False)
 LANES = ["environment"] + list(ENTERPRISES) + ["control_center"]
 COLORS = {e: m["color"] for e, m in ENTERPRISES.items()} | {"environment": "#7F8C8D", "control_center": "#5B2C6F"}
 
 
-def cc_get(path):
+def _cc_call(method: str, path: str, body=None, timeout: float = 30):
+    """Panggil API Control Center; status 4xx/5xx & respons non-JSON ditampilkan sebagai pesan yang jelas."""
     try:
-        return requests.get(f"{CC}{path}", headers=ui.headers(EID), timeout=30).json()
+        r = requests.request(method, f"{CC}{path}", json=body if method == "POST" else None,
+                             headers=ui.headers(EID), timeout=timeout)
     except Exception as exc:
-        st.error(f"Control Center API tidak tersedia: {exc}")
+        st.error(f"Control Center API tidak tersedia ({CC}): {exc}")
         return None
+    if r.status_code >= 400:
+        try:
+            body_json = r.json()
+            detail = body_json.get("detail", r.text) if isinstance(body_json, dict) else r.text
+        except ValueError:
+            detail = r.text
+        st.error(f"Gagal memanggil control_center {method} {path} → {r.status_code}: {str(detail)[:300]}")
+        return None
+    try:
+        return r.json()
+    except ValueError:
+        st.error(f"Respons control_center {path} bukan JSON: {r.text[:200]}")
+        return None
+
+
+def cc_get(path):
+    return _cc_call("GET", path)
 
 
 def cc_post(path, body=None):
-    try:
-        r = requests.post(f"{CC}{path}", json=body or {}, headers=ui.headers(EID), timeout=120)
-        if r.status_code >= 400:
-            st.error(r.text[:300])
-            return None
-        return r.json()
-    except Exception as exc:
-        st.error(str(exc))
-        return None
+    return _cc_call("POST", path, body or {}, timeout=120)
 
 
 tabs = st.tabs(["🌐 Ekosistem", "🎬 Skenario & Lingkungan", "💬 Komunikasi Agen", "🤝 Negosiasi", "🧠 Decision Trace",
@@ -128,7 +138,7 @@ with tabs[1]:
             auto = st.toggle("Proxy petugas Bea Cukai tersimulasi", value=True,
                              help="Matikan untuk mendemokan human-in-the-loop: deklarasi menunggu keputusan di dashboard Customs.")
             delay = st.slider("Jeda antar pesan (detik, agar alur terlihat)", 0.0, 1.5, 0.4, 0.1)
-        if st.button("▶️ Reset & jalankan skenario", type="primary", disabled=not admin):
+        if st.button("▶️ Reset & jalankan skenario", type="primary"):
             r = cc_post("/scenario/run", {"scenario_id": sid, "strategy": strategy, "auto_officer": auto,
                                           "bus_delay_s": delay})
             if r:
@@ -156,18 +166,25 @@ with tabs[1]:
     st.divider()
     st.markdown("#### Injeksi perubahan lingkungan manual (tanpa reset)")
     c = st.columns(4)
-    if c[0].button("🔄 Reset ekosistem", disabled=not admin):
-        cc_post("/sim/reset")
-        st.toast("Semua perusahaan di-reset")
-    if c[1].button("🌅 Mulai hari (start_of_day)", disabled=not admin):
-        cc_post("/sim/config", {"strategy": "collaborative", "adaptive": True})
-        cc_post("/sim/start-day")
+    if c[0].button("🔄 Reset ekosistem"):
+        res = cc_post("/sim/reset")
+        if res is not None:
+            failed = [e for e, v in res.items() if isinstance(v, dict) and v.get("error")]
+            if failed:
+                st.warning(f"Reset gagal untuk: {', '.join(failed)} (cek server & logs/)")
+            else:
+                st.toast("Semua perusahaan di-reset")
+    if c[1].button("🌅 Mulai hari (start_of_day)"):
+        if cc_post("/sim/config", {"strategy": "collaborative", "adaptive": True}) is not None \
+                and cc_post("/sim/start-day") is not None:
+            st.toast("Hari operasi dimulai (start_of_day dikirim ke OceanLine)")
     events = {ev["type"]: ev for s in SCENARIOS.values() for ev in s["events"]}
     pick = c[2].selectbox("Event", list(events), label_visibility="collapsed")
-    if c[3].button("⚡ Injeksi event", disabled=not admin):
+    if c[3].button("⚡ Injeksi event"):
         ev = events[pick]
-        cc_post("/env/inject", {"event_type": ev["type"], "target": ev["target"], "payload": ev["payload"], "at": ev["at"]})
-        st.toast(f"Event {pick} dikirim ke {ev['target']}")
+        if cc_post("/env/inject", {"event_type": ev["type"], "target": ev["target"], "payload": ev["payload"],
+                                   "at": ev["at"]}) is not None:
+            st.toast(f"Event {pick} dikirim ke {ev['target']}")
     evs = cc_get("/env/events")
     if evs and evs["events"]:
         st.dataframe(pd.DataFrame([{"#": e["id"], "Waktu sim": ui.clock(e["sim_time_h"]), "Event": e["event_type"],
@@ -229,8 +246,23 @@ with tabs[3]:
     if conv and conv["conversations"]:
         st.markdown("**Percakapan A2A (multi-pesan)**")
         st.dataframe(pd.DataFrame(conv["conversations"]), hide_index=True, width="stretch")
-    neg = ui.get("smartport", "/api/negotiations", as_eid=EID, quiet=True)
-    if neg and neg["negotiations"]:
+    # Data negosiasi dibaca langsung dari SmartPort sebagai konsumen 'control_center'
+    # (diizinkan oleh enterprises/smartport/governance.json: access.negotiations = ["control_center"]).
+    neg = None
+    try:
+        r_neg = requests.get(f"{api_url('smartport')}/api/negotiations", headers=ui.headers(EID), timeout=20)
+        if r_neg.status_code in (401, 403):
+            st.warning(f"SmartPort menolak akses Control Center ke /api/negotiations ({r_neg.status_code}). "
+                       "Periksa `access.negotiations` di enterprises/smartport/governance.json.")
+        elif r_neg.status_code >= 400:
+            st.error(f"Gagal memanggil smartport/api/negotiations → {r_neg.status_code}: {r_neg.text[:200]}")
+        else:
+            neg = r_neg.json()
+    except Exception as exc:
+        st.warning(f"Server SmartPort tidak tersedia: {exc}")
+    if neg is not None and not neg.get("negotiations"):
+        st.info("Belum ada negosiasi jadwal sandar. Jalankan S1, S3, atau S8 dengan strategi Collaborative.")
+    if neg and neg.get("negotiations"):
         st.markdown("#### Negosiasi jadwal sandar SmartPort ↔ OceanLine (alternating offers + mediasi)")
         for n in neg["negotiations"][::-1]:
             with st.expander(f"{n['neg_id']} · pemicu {n['trigger']} · {n['status']} · {n['round']} ronde · "
@@ -373,12 +405,16 @@ digraph G { rankdir=LR; node [shape=box, style="rounded,filled", fontname="Helve
                 continue
             m = ENTERPRISES[item["enterprise"]]
             card = item.get("card", {})
-            rows.append({"E_i": m["name"], "U_i (peran)": ", ".join(m["roles"]),
+            rows.append({"E_i": m["name"], "U_i (peran)": ", ".join(m.get("roles", [])) or "-",
                          "M_i (modul)": m["tagline"], "D_i (data)": m["platform"].split("·")[0],
                          "A_i (agen)": ", ".join(a["address"].split(".")[1] for a in card.get("agents", [])),
                          "P_i (protokol/API)": m["platform"].split("·")[1] if "·" in m["platform"] else "",
                          "G_i (governance)": f"{item['api']}/governance"})
         st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
-        pick = st.selectbox("Agent Card (/.well-known/agent-card.json)", [r["enterprise"] for r in reg["registry"]
-                                                                           if r.get("card")])
-        st.json(next(r["card"] for r in reg["registry"] if r["enterprise"] == pick), expanded=False)
+        st.caption(f"Satu role per dashboard (U_i). Control Center: {', '.join(CONTROL_CENTER['roles'])}.")
+        cards = {r["enterprise"]: r["card"] for r in reg["registry"] if r.get("card")}
+        if cards:
+            pick = st.selectbox("Agent Card (/.well-known/agent-card.json)", list(cards))
+            st.json(cards[pick], expanded=False)
+        else:
+            st.warning("Tidak ada Agent Card yang dapat dibaca (server perusahaan belum berjalan).")

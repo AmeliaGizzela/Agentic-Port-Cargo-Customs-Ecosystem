@@ -74,7 +74,7 @@ python -m pytest tests/test_algorithms.py -v
 ```
 
 - Untuk test lengkap (16 test), jalankan `python run_all.py --no-dash` di satu terminal, lalu `python -m pytest tests -v`
-  di terminal lain. **Screenshot hasilnya (16 passed)** untuk ditampilkan di slide testing.
+  di terminal lain. **Screenshot hasilnya (18 passed)** untuk ditampilkan di slide testing.
 - Jangan menjalankan test integrasi saat demo: test itu menjalankan skenario sendiri dan me-reset state simulasi.
 
 ### 30 menit sebelum tampil
@@ -280,7 +280,7 @@ python run_all.py --open
 - **Kepatuhan:** `released_without_human_approval = 0` di **seluruh 27 run**.
 
 ### Slide 19 — Testing & governance
-- `python -m pytest tests -v` → **16 passed** (tampilkan screenshot).
+- `python -m pytest tests -v` → **18 passed** (tampilkan screenshot).
   - Unit test algoritma: MIP layak & tanpa tumpang tindih, Dijkstra reroute, VRPTW layak, model ETA mengalahkan
     baseline, akurasi NLP > 90%, AUC risiko > 0,8, schema mapping 5 format waktu.
   - Integration test: governance menolak akses tak berwenang (403/401), keterlambatan memicu negosiasi & perubahan
@@ -311,7 +311,7 @@ python run_all.py --open
 |---|---|---|---|
 | 1 | Gilir cepat tab 8501–8505. Di ImportExport (8504) buka tab **🗂️ Data Mentah (XML)**. | "Tiap perusahaan punya UI, server, dan format data sendiri. Ini ImportExport — API-nya XML berbahasa Indonesia." Bandingkan dengan GlobalCargo (envelope `{Status, Data}`, epoch). | 1 mnt |
 | 2 | Control Center (8500) → tab **🎬 Skenario & Lingkungan** → pilih **S1 – Cuaca buruk**, strategi **Kolaborasi ekosistem**, jeda **0,4 dtk**, **Keputusan Bea Cukai otomatis (mode uji)** ON → **▶️ Reset & jalankan skenario**. Nyalakan **🔄 Perbarui otomatis** di panel kiri. | "Kita suntikkan gangguan: badai membuat V001 telat 4 jam." | 30 dtk |
-| 3 | Tab **💬 Komunikasi Agen** | Ikuti diagram sekuens saat pesan mengalir: `ETA_UPDATE → PROPOSE → COUNTER_PROPOSE → ACCEPT → CONFIRM → container_availability → delivery_plan`. "Tidak ada yang menyuruh agen bernegosiasi — mereka bereaksi terhadap ETA baru." | 2 mnt |
+| 3 | Tab **💬 Komunikasi Agen** | Ikuti diagram sekuens saat pesan mengalir: `eta_update (ALERT) → PROPOSE → COUNTER_PROPOSE → CONFIRM → container_availability → delivery_plan`. "Tidak ada yang menyuruh agen bernegosiasi — mereka bereaksi terhadap ETA baru." | 2 mnt |
 | 4 | Tab **🤝 Negosiasi** | Opsi A → counter C (+1 mobile crane) → SmartPort konsesi ronde 2 → C disepakati (lihat contoh di Slide 14). | 1,5 mnt |
 | 5 | Tab **🧠 Jejak Keputusan** | Buka satu keputusan SmartPort: yang dilihat agen → pertimbangan (perbandingan biaya opsi) → keputusan. Tunjukkan filter "Hanya yang butuh keputusan manusia ✋". | 1 mnt |
 | 6 | SmartPort (8502) → **🗓️ Jadwal Dermaga**, bandingkan versi jadwal v2 vs v3. Lalu GlobalCargo (8503) → **🚚 Jadwal Truk**. | "V002 masuk lebih awal ke B1, V003 tidak perlu menunggu, V001 dapat crane tambahan dan tidak telat berangkat. Truk otomatis dijadwal ulang." | 1,5 mnt |
@@ -348,7 +348,7 @@ python run_all.py --open
 | Bobot J | α 0,4 · β 0,3 · γ 0,2 · δ 0,1 |
 | Contoh S1 | U_OL: A = −37,7 → C = −15,0; objektif global C 209,6 vs A 217,0 |
 | Denda importir | S0 local 75,7 jt · S6 static 281,5 jt → collaborative 0 |
-| Test otomatis | **16 passed** |
+| Test otomatis | **18 passed** (12 unit + 6 integrasi) |
 | Ukuran kode | ±7.500 baris Python |
 
 ---

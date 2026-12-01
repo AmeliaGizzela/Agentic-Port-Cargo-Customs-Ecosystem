@@ -9,6 +9,7 @@ import requests
 from common.config import API_KEYS, ENTERPRISES, api_url
 
 CC = api_url("control_center")
+CC_H = {"X-API-Key": API_KEYS["control_center"]}
 
 
 def _up() -> bool:
@@ -23,7 +24,7 @@ pytestmark = pytest.mark.skipif(not _up(), reason="server belum berjalan (python
 
 def run(scenario, strategy, auto_officer=True):
     r = requests.post(f"{CC}/scenario/run", json={"scenario_id": scenario, "strategy": strategy,
-                                                  "auto_officer": auto_officer, "bus_delay_s": 0}, timeout=30)
+                                                  "auto_officer": auto_officer, "bus_delay_s": 0}, headers=CC_H, timeout=30)
     assert r.status_code == 200, r.text
     for _ in range(300):
         st = requests.get(f"{CC}/scenario/status", timeout=30).json()["run"]
@@ -55,6 +56,21 @@ def test_governance_blocks_unauthorized_access():
     assert r["result"]["structuredContent"]["manifest"]
 
 
+def test_control_center_control_endpoints_require_admin_key():
+    # tanpa key -> 401; perusahaan lain (mis. ingin menyalakan auto_officer Bea Cukai) -> 403
+    assert requests.post(f"{CC}/sim/config", json={"auto_officer": True}).status_code == 401
+    bad = requests.post(f"{CC}/sim/config", json={"auto_officer": True}, headers={"X-API-Key": API_KEYS["globalcargo"]})
+    assert bad.status_code == 403
+    assert requests.post(f"{CC}/scenario/run", json={"scenario_id": "S0_normal"},
+                         headers={"X-API-Key": API_KEYS["oceanline"]}).status_code == 403
+    assert requests.post(f"{CC}/scenario/run", json={"scenario_id": "S0_normal", "strategy": "egois"},
+                         headers=CC_H).status_code == 422
+    # decision trace: perusahaan hanya melihat keputusan agennya sendiri
+    assert requests.get(f"{CC}/trace").status_code == 401
+    tr = requests.get(f"{CC}/trace?limit=500", headers={"X-API-Key": API_KEYS["oceanline"]}).json()["trace"]
+    assert all(t["enterprise"] == "oceanline" for t in tr)
+
+
 def test_vessel_delay_triggers_negotiation_and_measurable_change():
     collab = run("S1_vessel_delay", "collaborative")
     static = run("S1_vessel_delay", "static")
@@ -70,7 +86,7 @@ def test_vessel_delay_triggers_negotiation_and_measurable_change():
 def test_deadlocked_negotiation_is_mediated_by_control_center():
     st = run("S8_hard_negotiation", "collaborative")
     assert st["after"]["mediations"] == 1 and st["after"]["negotiations_agreed"] == 1
-    tr = requests.get(f"{CC}/trace?limit=500").json()["trace"]
+    tr = requests.get(f"{CC}/trace?limit=500", headers=CC_H).json()["trace"]
     assert any(t["action"] == "MEDIATE" and t["agent"] == "control_center.coordinator_agent" for t in tr)
 
 
