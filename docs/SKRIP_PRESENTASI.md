@@ -1,16 +1,21 @@
 # 🎤 Skrip Presentasi — Agentic Port, Cargo & Customs Ecosystem
 
 **Kelompok 1 · Case Study 10** · berdasarkan `Presentasi_Agentic_Port_Ecosystem.pptx` (28 slide)
-Durasi target **±31 menit** (23 menit slide + 8 menit demo), lalu tanya jawab.
+Durasi target **±32 menit** (23 menit slide + 9 menit demo), lalu tanya jawab.
 
-> **Cara pakai:** setiap orang tampil **satu kali** dan membawakan **satu blok slide berurutan**, lalu menyerahkan ke
-> pembicara berikutnya dan tidak bicara lagi sampai sesi tanya jawab. Teks dalam kotak kutipan (`>`) adalah kalimat
-> yang diucapkan; tidak perlu hafal kata per kata, yang penting poin dan angkanya. Angka sudah dicek terhadap
-> `results/evaluation_summary.md`, `docs/LAPORAN.md`, dan kode di `main`.
+> **Cara pakai:** presentasi terdiri dari dua putaran.
+> **Putaran slide:** setiap orang tampil **satu kali** dengan **satu blok slide berurutan**, lalu menyerahkan ke
+> pembicara berikutnya.
+> **Putaran demo (slide 22):** setiap orang mendemokan **agen dan dashboard miliknya sendiri**, satu kali, mengikuti
+> urutan kejadian di skenario.
+> Teks dalam kotak kutipan (`>`) adalah kalimat yang diucapkan; tidak perlu hafal kata per kata, yang penting poin dan
+> angkanya. Angka sudah dicek terhadap `results/evaluation_summary.md`, `docs/LAPORAN.md`, dan kode di `main`.
 
 ---
 
 ## 1. Urutan pembicara
+
+**Putaran slide**
 
 | Urutan | Pembicara | Slide | Isi blok | Durasi |
 |---|---|---|---|---|
@@ -18,11 +23,24 @@ Durasi target **±31 menit** (23 menit slide + 8 menit demo), lalu tanya jawab.
 | 2 | **Jovi** | 6–9 | Heterogenitas, arsitektur global, siklus agen, A2A & MCP | 3¾ mnt |
 | 3 | **Iko** | 10–14 | Tiga alur sistem, peta model AI, prediksi ETA | 4 mnt |
 | 4 | **Adit** | 15–19 | MIP dermaga, rute truk, NLP dokumen, risiko Bea Cukai, negosiasi | 5¼ mnt |
-| 5 | **Syakirah** | 20–22 | Objektif global J, schema mapping, **demo live** | 9½ mnt |
+| 5 | **Syakirah** | 20–21 | Objektif global J, schema mapping, lalu membuka demo | 1½ mnt |
+| — | **Semua** | 22 | **Demo: tiap orang mendemokan agennya sendiri** (bagian 3) | 9 mnt |
 | 6 | **Amel** | 23–28 | Evaluasi, pelajaran, testing, keterbatasan, kesimpulan, buka tanya jawab | 4½ mnt |
 
-**Laptop & clicker:** Syakirah memegang laptop demo dan menyiapkannya selama blok Adit. Clicker berpindah tangan di
-setiap serah-terima; pembicara berikutnya sebaiknya sudah berdiri di dekat pembicara sekarang.
+**Putaran demo** (urutan mengikuti alur kejadian, bukan urutan slide)
+
+| Urutan | Pembicara | Agen & dashboard | Durasi |
+|---|---|---|---|
+| 1 | **Syakirah** | 🌐 Control Center (8500): memicu skenario, melihat pesan antar-agen | 1½ mnt |
+| 2 | **Amel** | 🚢 OceanLine (8501): agen prediksi ETA | 1¼ mnt |
+| 3 | **Jovi** | ⚓ SmartPort (8502): agen jadwal dermaga & negosiasi | 1½ mnt |
+| 4 | **Amar** | 🚚 GlobalCargo (8503): agen rute & jadwal truk | 1¼ mnt |
+| 5 | **Adit** | 📦 ImportExport (8504): agen dokumen | 1¼ mnt |
+| 6 | **Iko** | 🛃 Customs (8505): agen risiko & keputusan petugas | 2¼ mnt |
+
+**Laptop & clicker:** satu laptop demo, disiapkan Syakirah selama blok Adit. Saat demo, setiap orang mengambil alih
+mouse untuk dashboard-nya sendiri; orang berikutnya sudah berdiri di samping laptop. Clicker slide berpindah tangan di
+setiap serah-terima.
 
 ---
 
@@ -217,7 +235,7 @@ setiap serah-terima; pembicara berikutnya sebaiknya sudah berdiri di dekat pembi
 
 ---
 
-### Blok 5 · Syakirah · slide 20–22 · 9½ menit (termasuk demo)
+### Blok 5 · Syakirah · slide 20–21 · 1½ menit, lalu demo
 
 **Slide 20 · Objektif global J** · 0:45
 > "Terima kasih, Adit. Ukuran bersamanya adalah **J**, makin kecil makin baik. J menggabungkan empat hal: **biaya**
@@ -231,19 +249,18 @@ setiap serah-terima; pembicara berikutnya sebaiknya sudah berdiri di dekat pembi
 > yang menerjemahkan format asli ke satu model kanonik, yaitu waktu dalam jam sejak awal simulasi, nama snake_case, dan
 > uang dalam juta rupiah. Contohnya, `predictedEtaUtc` dari OceanLine menjadi `eta_h = 12.0`, dan status `RILIS` dalam
 > XML ImportExport menjadi `customs_status = RELEASED`. Dengan begitu Control Center bisa membandingkan semuanya tanpa
-> membuka database mereka. Cukup teorinya; sekarang kita lihat langsung."
+> membuka database mereka. Cukup teorinya; sekarang kita lihat langsung. Setiap agen akan didemokan oleh anggota yang
+> membangunnya."
 
-**Slide 22 · Demo live** · 8:00 → lihat **bagian 3**. Seluruh demo dibawakan Syakirah.
-
-> **→ serahkan ke Amel:** "Itu hasil untuk satu skenario. Bagaimana di seluruh 27 run? Amel akan menjelaskan
-> evaluasinya dan menutup presentasi kami."
+**Slide 22 · Demo** · 9:00 → lihat **bagian 3**. Syakirah membuka demo dari Control Center, lalu bergiliran ke
+Amel, Jovi, Amar, Adit, dan Iko. Iko menutup demo dan menyerahkan ke Amel untuk slide 23.
 
 ---
 
 ### Blok 6 · Amel · slide 23–28 · 4½ menit
 
 **Slide 23 · 27 run evaluasi** · 0:30
-> "Terima kasih, Syakirah. Untuk evaluasi, kami menjalankan **9 skenario dikali 3 strategi, total 27 run**, sebagai
+> "Terima kasih, Iko. Tadi kita melihat satu skenario. Untuk evaluasi, kami menjalankan **9 skenario dikali 3 strategi, total 27 run**, sebagai
 > simulasi multi-agen sungguhan lewat HTTP. Skenarionya dari kondisi normal, badai, dokumen susulan, crane rusak, banjir,
 > truk ditarik, nota intelijen, gabungan semuanya, sampai negosiasi alot. Tiga strateginya: **jadwal tetap**, **tiap
 > perusahaan atur sendiri**, dan **kerja sama ekosistem**."
@@ -287,28 +304,77 @@ setiap serah-terima; pembicara berikutnya sebaiknya sudah berdiri di dekat pembi
 
 ---
 
-## 3. Skrip demo (slide 22) · Syakirah · 8 menit
+## 3. Skrip demo (slide 22) · 9 menit · tiap orang mendemokan agennya sendiri
 
-**Persiapan:** 30 menit sebelum tampil, Syakirah menjalankan `python run_all.py --open` dari folder proyek di branch
-`main`, menunggu 12 proses menyala, login di keenam dashboard, menjalankan S1 sekali sebagai pemanasan, lalu menyusun
-6 tab browser berurutan 8500–8505. Zoom browser 110–125%. Siapkan `docs/screenshots/` sebagai cadangan.
+**Persiapan (30 menit sebelum tampil, oleh Syakirah):** jalankan `python run_all.py --open` dari folder proyek di branch
+`main`, tunggu 12 proses menyala, login di keenam dashboard, jalankan S1 sekali sebagai pemanasan, lalu susun 6 tab
+browser berurutan 8500–8505. Zoom browser 110–125%. Siapkan `docs/screenshots/` sebagai cadangan.
 
-| # | Lakukan di layar | Ucapkan | Waktu |
-|---|---|---|---|
-| 1 | Buka ImportExport (8504) → tab **Untuk Teknisi** → data mentah XML. Lalu GlobalCargo (8503) sekilas. | "Setiap perusahaan punya UI dan format data sendiri. Ini ImportExport: API-nya XML berbahasa Indonesia. Bandingkan dengan GlobalCargo yang memakai envelope Status-Data dan waktu epoch." | 0:45 |
-| 2 | Control Center (8500) → tab **Jalankan Skenario** → pilih **S1 – Cuaca buruk**, strategi **Kerja sama ekosistem**, jeda **0,4 dtk**, proxy petugas **ON** → **▶️ Reset & jalankan skenario**. Nyalakan perbarui otomatis di panel kiri. | "Kita suntikkan gangguan: badai membuat kapal V001 telat 4 jam. Kita pilih cara kerja sama." | 0:30 |
-| 3 | Tab **Percakapan Agen**, biarkan diagram bergerak. | "Lihat pesan yang mengalir: OceanLine memberi peringatan, SmartPort menawarkan, OceanLine menawar balik, lalu SmartPort mengonfirmasi, dan truk dijadwal ulang. Tidak ada yang menyuruh mereka berunding; mereka bereaksi sendiri terhadap ETA yang baru." | 1:30 |
-| 4 | Tab **Tawar-menawar**. | "Ini negosiasi tadi: opsi A ditawarkan, dibalas opsi C dengan crane tambahan, dan SmartPort setuju di ronde 2." | 0:45 |
-| 5 | Tab **Jejak Keputusan AI** → buka satu keputusan SmartPort. | "Setiap keputusan bisa ditelusuri: apa yang dilihat agen, bagaimana ia menimbang biaya tiap opsi, dan apa yang diputuskan." | 0:45 |
-| 6 | SmartPort (8502) → tab **Jadwal Berubah Apa?**, lalu GlobalCargo (8503) → tab **Jadwal Truk**, lalu OceanLine (8501) → tab **Kapan Tiba?**. | "Di dashboard masing-masing perusahaan perubahannya juga terlihat: jadwal dermaga sebelum dan sesudah, V001 mendapat crane tambahan dan tidak telat berangkat, truk otomatis dijadwal ulang, dan di OceanLine ini prediksi jam tiba yang memicu semuanya." | 1:15 |
-| 7 | Control Center → **Jalankan Skenario** → matikan **proxy petugas** → jalankan **S0**. Buka Customs (8505) → tab **Antrian Petugas**, atau web app `http://127.0.0.1:8005/ui/`. Tahan **SHP-006** (isi alasan), setujui **SHP-002**. | "Sekarang tanpa petugas simulasi, deklarasi menunggu keputusan manusia. SHP-006 direkomendasikan merah karena nilainya hanya 29% dari referensi. Kalau ditahan tanpa alasan, sistem meminta alasannya. Saya setujui SHP-002 yang hijau, dan keputusan ini langsung memicu rilis dan penjadwalan ulang truk." | 2:00 |
-| 8 | Control Center → tab **Hasil & Evaluasi**. | "Inilah hasilnya untuk satu skenario." Lalu serahkan ke Amel. | 0:30 |
+**Alur demo:** satu skenario (S1, kapal telat karena badai) diikuti dari hulu ke hilir. Setiap orang membuka tab
+dashboard-nya, menjelaskan **apa yang dilihat, diputuskan, dan dikirim agennya**, lalu menyerahkan ke pemilik agen
+berikutnya.
 
-**Kalau demo macet:** jelaskan dari screenshot di `docs/screenshots/` sambil menekan **Reset & jalankan skenario**
-sekali lagi. Kalau tetap macet, langsung serahkan ke Amel untuk slide 23.
+### Demo 1 · Syakirah · 🌐 Control Center (8500) · 1:30
+**Lakukan:** tab **Jalankan Skenario** → pilih **S1 – Cuaca buruk**, strategi **Kerja sama ekosistem**, jeda **0,4 dtk**,
+proxy petugas **ON** → **▶️ Reset & jalankan skenario** → nyalakan perbarui otomatis di panel kiri → buka tab
+**Percakapan Agen**.
+> "Agen di Control Center adalah koordinator. Ia tidak memerintah perusahaan, tapi menjadi jalur pesan dan penengah.
+> Saya suntikkan gangguan: badai membuat kapal V001 telat 4 jam. Di diagram ini terlihat pesan yang mengalir antar-agen
+> secara langsung. Tidak ada yang menyuruh mereka berunding; setiap agen bereaksi sendiri. Sekarang setiap pemilik agen
+> akan menunjukkan apa yang dilakukan agennya, dimulai dari OceanLine."
 
-**Kalau waktu tinggal 15 menit:** demo cukup langkah 2, 3, 4, dan 7; slide 13, 20, dan 21 cukup dua kalimat; slide
-23–25 cukup slide 24.
+### Demo 2 · Amel · 🚢 OceanLine (8501) · 1:15
+**Lakukan:** tab **Kapan Tiba?** → tunjukkan V001. Lalu tab **Di Mana Kapalnya?** sekilas.
+> "Agen OceanLine yang pertama sadar ada masalah. Agen prediksinya membaca data cuaca, lalu memperkirakan V001
+> terlambat sekitar **4,1 jam**, dengan rentang paling cepat 3,2 dan paling lambat 4,2 jam. Karena selisihnya lebih dari
+> setengah jam, agen ini otomatis mengirim peringatan ke SmartPort. Di peta ini terlihat posisi kapal-kapal kami.
+> Setelah itu, agen negosiasi OceanLine yang akan berunding soal jadwal sandar. Jovi akan menunjukkan dari sisi
+> terminal."
+
+### Demo 3 · Jovi · ⚓ SmartPort (8502) · 1:30
+**Lakukan:** tab **Tawar-menawar** → buka negosiasi S1. Lalu tab **Jadwal Berubah Apa?**.
+> "Begitu peringatan datang, agen penjadwal dermaga SmartPort menghitung ulang dengan MIP dan menemukan tiga opsi.
+> Di sini terlihat tawar-menawarnya: kami menawarkan opsi A, OceanLine membalas dengan opsi C yang menambah satu crane,
+> dan di ronde kedua kami setuju. Di tab ini terlihat jadwal sebelum dan sesudah: V001 mendapat crane tambahan dan tidak
+> telat berangkat, dan kapal lain tidak perlu menunggu lama. Agen yard kami lalu mengabarkan jam kontainer siap diambil
+> ke GlobalCargo."
+
+### Demo 4 · Amar · 🚚 GlobalCargo (8503) · 1:15
+**Lakukan:** tab **Jadwal Truk** → tunjukkan versi jadwal terbaru. Lalu tab **Rute Jalan** atau **Risiko Telat (AI)**.
+> "Agen GlobalCargo menerima kabar jam kontainer siap yang baru, lalu langsung menjadwal ulang truk dengan VRPTW. Di sini
+> terlihat setiap truk dan kontainer yang dibawanya. Rutenya dihitung dengan Dijkstra di tab Rute Jalan, dan di tab
+> Risiko Telat, model AI kami memperkirakan kontainer mana yang berisiko terlambat. Kontainer yang dendanya paling besar
+> bagi importir didahulukan, karena dalam mode kerja sama ImportExport membagikan prioritasnya. Adit akan menunjukkan
+> dari sisi importir."
+
+### Demo 5 · Adit · 📦 ImportExport (8504) · 1:15
+**Lakukan:** tab **Dokumen Sudah Lengkap?** → tunjukkan SHP-003 belum lengkap. Lalu tab **Cek Dokumen dengan AI**
+(tempel satu contoh dokumen). Bila sempat, tab **Untuk Teknisi** → data mentah XML.
+> "Agen dokumen ImportExport membaca dokumen pengiriman dengan NLP. Di sini terlihat SHP-003 belum lengkap karena kurang
+> Persetujuan Impor dan sertifikat asal, sehingga SmartPort diberi tahu dan kapal V002 berstatus pending. Di tab ini
+> saya bisa menempel satu dokumen dan AI langsung mengenali jenis dokumennya serta isinya. Untuk yang lengkap, agen kami
+> menyusun deklarasi impor dan mengirimnya ke Bea Cukai. Dan perhatikan, API kami memakai XML berbahasa Indonesia,
+> berbeda dari perusahaan lain. Iko akan menunjukkan apa yang terjadi di Bea Cukai."
+
+### Demo 6 · Iko · 🛃 Customs (8505) · 2:15
+**Lakukan:** di Control Center (8500), tab **Jalankan Skenario** → matikan **proxy petugas** → jalankan **S0**. Lalu
+buka Customs (8505) → tab **Antrian Petugas**, atau web app `http://127.0.0.1:8005/ui/`. Tahan **SHP-006** (isi
+alasan), setujui **SHP-002**. Bila sempat, tab **Riwayat Keputusan**.
+> "Agen risiko Bea Cukai hanya boleh merekomendasikan. Untuk membuktikannya, saya matikan petugas simulasi, jadi
+> semua deklarasi menunggu keputusan manusia. Ini antrian petugas. SHP-006 direkomendasikan **merah** karena nilainya
+> hanya 29% dari referensi, dan AI menunjukkan alasannya. Kalau saya tahan tanpa alasan, sistem meminta alasan dulu.
+> SHP-002 direkomendasikan hijau, saya setujui, dan keputusan ini langsung memicu rilis ke SmartPort dan penjadwalan
+> ulang truk di GlobalCargo. Semua keputusan tercatat di riwayat dan audit."
+>
+> **→ serahkan ke Amel:** "Itu satu skenario dari hulu ke hilir. Bagaimana di seluruh 27 run? Amel akan menjelaskan
+> hasil evaluasinya."
+
+**Kalau demo macet:** pemilik agen yang sedang tampil menjelaskan dari screenshot dashboard-nya di `docs/screenshots/`,
+sementara Syakirah menekan **Reset & jalankan skenario** sekali lagi. Kalau tetap macet, lanjut ke pemilik agen
+berikutnya.
+
+**Kalau waktu tinggal 15 menit:** demo masing-masing cukup 45 detik (satu tab saja); slide 13, 20, dan 21 cukup dua
+kalimat; slide 23–25 cukup slide 24.
 
 ---
 
@@ -345,4 +411,4 @@ mempersilakan pertanyaan dan menunjuk siapa yang menjawab.
 |---|---|---|
 | 7 | "Streamlit 8500–8505, login per role" | "login satu peran per dashboard" |
 | 12 | "Role selain Customs Officer / Supervisor ditolak (HTTP 403)" | "Role selain Customs Officer ditolak (HTTP 403)" |
-| 22 | Nama tab lama (Komunikasi Agen, Negosiasi, Decision Trace, KPI & Evaluasi) | Nama tab baru: Percakapan Agen, Tawar-menawar, Jejak Keputusan AI, Hasil & Evaluasi |
+| 22 | Demo dibawakan satu orang dengan nama tab lama (Komunikasi Agen, Negosiasi, Decision Trace, KPI & Evaluasi) | Demo bergiliran 6 pemilik agen (bagian 3) dengan nama tab baru di tiap dashboard |
