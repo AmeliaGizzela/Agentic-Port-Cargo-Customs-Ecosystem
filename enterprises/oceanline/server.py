@@ -7,12 +7,12 @@ from __future__ import annotations
 
 import json
 
-from fastapi import Depends, HTTPException
+from fastapi import Depends, Header, HTTPException
 from pydantic import BaseModel, Field
 
 from common import timeutil as tu
 from common.agent_base import EnterpriseContext
-from common.config import DATA_DIR, enterprise_db_path, model_dir
+from common.config import DATA_DIR, KEY_TO_ID, enterprise_db_path, model_dir
 from common.db import Database
 from common.enterprise_base import create_enterprise_app, make_guard, register_tool
 from enterprises.oceanline.ais_feed import AisFeed
@@ -115,6 +115,49 @@ def manifests(vesselId: str | None = None, consumer: str = Depends(make_guard(ct
 @app.get("/api/v1/negotiations", tags=["native"])
 def negotiations(consumer: str = Depends(make_guard(ctx, "negotiations"))):
     return {"negotiations": store.find("negotiations")}
+
+
+def _owner_only(x_api_key: str | None) -> None:
+    if KEY_TO_ID.get(x_api_key or "") != EID:
+        raise HTTPException(403, "Hanya karyawan OceanLine (kunci OceanLine) yang boleh mengambil keputusan negosiasi")
+
+
+def _neg_agent() -> NegotiationAgent:
+    return next(a for a in agents if isinstance(a, NegotiationAgent))
+
+
+class NegotiationMode(BaseModel):
+    manual: bool = Field(..., description="true = karyawan OceanLine memutuskan tiap tawaran; false = agen AI otomatis")
+
+
+@app.get("/api/v1/negotiationMode", tags=["native"])
+def get_negotiation_mode(consumer: str = Depends(make_guard(ctx, "negotiations"))):
+    return {"manual": _neg_agent().manual}
+
+
+@app.post("/api/v1/negotiationMode", tags=["native"])
+def set_negotiation_mode(body: NegotiationMode, x_api_key: str | None = Header(default=None)):
+    _owner_only(x_api_key)
+    _neg_agent().manual = body.manual
+    ctx.audit("gateway", "NEGOTIATION_MODE", {"manual": body.manual}, human_required=body.manual)
+    return {"manual": body.manual}
+
+
+class NegotiationDecision(BaseModel):
+    action: str = Field(..., description="ACCEPT (terima tawaran terminal) atau COUNTER_PROPOSE (tawar balik)")
+    optionId: str | None = Field(None, description="Opsi yang diminta saat COUNTER_PROPOSE")
+    note: str = Field("", max_length=300, description="Catatan/alasan karyawan (dikirim ke terminal)")
+
+
+@app.post("/api/v1/negotiations/{neg_id}/decision", tags=["native"])
+def decide_negotiation(neg_id: str, body: NegotiationDecision, x_api_key: str | None = Header(default=None)):
+    """Keputusan karyawan OceanLine atas tawaran jadwal sandar yang menunggu (human-in-the-loop)."""
+    _owner_only(x_api_key)
+    with ctx.lock:
+        try:
+            return _neg_agent().human_decide(neg_id, body.action, body.optionId, body.note.strip())
+        except ValueError as exc:
+            raise HTTPException(409, str(exc))
 
 
 @app.get("/api/v1/berthWindows", tags=["native"])
