@@ -117,8 +117,41 @@ def add_trace(rec: dict) -> None:
 def _consumer(x_api_key: str | None) -> str:
     c = KEY_TO_ID.get(x_api_key or "")
     if not c:
-        raise HTTPException(401, "API key tidak valid")
+        raise HTTPException(401, "API key tidak valid / tidak ada (header X-API-Key)")
     return c
+
+
+def _require_admin(x_api_key: str | None) -> str:
+    """Endpoint kendali simulasi (reset, skenario, konfigurasi, injeksi event) hanya untuk Control Center
+    (dashboard Ecosystem Admin / skrip evaluasi). Mencegah pihak lain, mis. menyalakan auto_officer Bea Cukai."""
+    consumer = _consumer(x_api_key)
+    if consumer != "control_center":
+        raise HTTPException(403, f"'{consumer}' tidak berhak mengendalikan simulasi (hanya Control Center)")
+    return consumer
+
+
+RUN_LOCK = threading.Lock()  # mencegah dua skenario dimulai bersamaan
+
+
+def _running() -> bool:
+    return bool(STATE.get("run") and STATE["run"].get("status") == "RUNNING")
+
+
+def _num(body: dict, key: str, default: float, lo: float, hi: float) -> float:
+    try:
+        v = float(body.get(key, default))
+    except (TypeError, ValueError):
+        raise HTTPException(422, f"field {key} harus angka")
+    if not lo <= v <= hi:
+        raise HTTPException(422, f"field {key} harus di antara {lo} dan {hi}")
+    return v
+
+
+def _strategy(body: dict, default: str | None = None) -> str | None:
+    s = body.get("strategy", default)
+    if s is not None and s not in STRATEGIES:
+        raise HTTPException(422, f"strategy harus salah satu dari {list(STRATEGIES)}")
+    return s
 
 
 # ------------------------------------------------------------------- landing
@@ -178,10 +211,14 @@ def messages(after_id: int = 0, limit: int = 300, enterprise: str | None = None,
 
 
 @app.get("/a2a/conversations")
-def conversations():
-    rows = db.query("SELECT conversation_id, MIN(id) first_id, COUNT(*) n, GROUP_CONCAT(message_type, ' > ') types, "
-                    "MIN(sender) a, MAX(receiver) b, MIN(task) task FROM messages WHERE conversation_id IS NOT NULL "
-                    "GROUP BY conversation_id ORDER BY first_id")
+def conversations(x_api_key: str | None = Header(default=None)):
+    consumer = _consumer(x_api_key)
+    sql, args = ("SELECT conversation_id, MIN(id) first_id, COUNT(*) n, GROUP_CONCAT(message_type, ' > ') types, "
+                 "MIN(sender) a, MAX(receiver) b, MIN(task) task FROM messages WHERE conversation_id IS NOT NULL"), []
+    if consumer != "control_center":  # perusahaan hanya melihat percakapan yang melibatkan dirinya
+        sql += " AND (sender LIKE ? OR receiver LIKE ?)"
+        args += [f"{consumer}.%", f"{consumer}.%"]
+    rows = db.query(sql + " GROUP BY conversation_id ORDER BY first_id", args)
     return {"conversations": rows}
 
 
@@ -192,8 +229,9 @@ def bus_status():
 
 
 @app.post("/bus/config")
-def bus_config(body: dict):
-    bus.delay_s = float(body.get("delay_s", bus.delay_s))
+def bus_config(body: dict, x_api_key: str | None = Header(default=None)):
+    _require_admin(x_api_key)
+    bus.delay_s = _num(body, "delay_s", bus.delay_s, 0.0, 5.0)
     return {"delay_s": bus.delay_s}
 
 
@@ -209,7 +247,11 @@ async def trace_in(request: Request, x_api_key: str | None = Header(default=None
 
 
 @app.get("/trace")
-def trace(after_id: int = 0, limit: int = 500, enterprise: str | None = None):
+def trace(after_id: int = 0, limit: int = 500, enterprise: str | None = None,
+          x_api_key: str | None = Header(default=None)):
+    consumer = _consumer(x_api_key)
+    if consumer != "control_center":
+        enterprise = consumer  # penalaran agen perusahaan lain tidak dibuka ke sesama perusahaan
     sql, args = "SELECT * FROM trace WHERE id>?", [after_id]
     if enterprise:
         sql += " AND enterprise=?"
@@ -245,14 +287,19 @@ def registry():
 
 
 # -------------------------------------------------------------- environment
+def _post_admin(eid: str, path: str, body: dict | None = None, timeout: float = 10) -> dict:
+    """POST ke endpoint /admin/* perusahaan; kegagalan (koneksi / 4xx / 5xx) dikembalikan sebagai {'error': ...}."""
+    try:
+        r = requests.post(f"{api_url(eid)}{path}", json=body, headers=H, timeout=timeout)
+        if r.status_code >= 400:
+            return {"error": f"HTTP {r.status_code}: {r.text[:200]}"}
+        return r.json()
+    except Exception as exc:
+        return {"error": str(exc)}
+
+
 def broadcast_config(cfg: dict) -> dict:
-    res = {}
-    for eid in ENTERPRISES:
-        try:
-            res[eid] = requests.post(f"{api_url(eid)}/admin/config", json=cfg, headers=H, timeout=10).json()
-        except Exception as exc:
-            res[eid] = {"error": str(exc)}
-    return res
+    return {eid: _post_admin(eid, "/admin/config", cfg) for eid in ENTERPRISES}
 
 
 def set_time(h: float) -> None:
@@ -271,8 +318,20 @@ def inject(event_type: str, target: str, payload: dict, at: float | None = None)
 
 
 @app.post("/env/inject")
-def env_inject(body: dict):
-    return inject(body["event_type"], body["target"], body.get("payload", {}), body.get("at"))
+def env_inject(body: dict, x_api_key: str | None = Header(default=None)):
+    _require_admin(x_api_key)
+    if _running():
+        raise HTTPException(409, "Skenario sedang berjalan; tunggu selesai sebelum injeksi manual")
+    event_type, target = body.get("event_type"), body.get("target")
+    if not isinstance(event_type, str) or not event_type:
+        raise HTTPException(422, "field event_type wajib (string)")
+    if not isinstance(target, str) or target.split(".", 1)[0] not in ENTERPRISES or "." not in target:
+        raise HTTPException(422, "field target wajib berformat '<perusahaan>.<agen>', mis. 'oceanline.eta_agent'")
+    payload = body.get("payload", {})
+    if not isinstance(payload, dict):
+        raise HTTPException(422, "field payload harus objek JSON")
+    at = _num(body, "at", 0.0, 0.0, 48.0) if body.get("at") is not None else None
+    return inject(event_type, target, payload, at)
 
 
 @app.get("/env/events")
@@ -285,12 +344,7 @@ def env_events():
 
 # ----------------------------------------------------------------- sim control
 def reset_all() -> dict:
-    out = {}
-    for eid in ENTERPRISES:
-        try:
-            out[eid] = requests.post(f"{api_url(eid)}/admin/reset", headers=H, timeout=60).json()
-        except Exception as exc:
-            out[eid] = {"error": str(exc)}
+    out = {eid: _post_admin(eid, "/admin/reset", timeout=60) for eid in ENTERPRISES}
     for t in ("messages", "trace", "env_events", "kpi_snapshots"):
         db.execute(f"DELETE FROM {t}")
     coordinator.pending.clear()
@@ -301,11 +355,13 @@ def reset_all() -> dict:
 
 
 @app.post("/sim/reset")
-def sim_reset():
-    if STATE.get("run") and STATE["run"].get("status") == "RUNNING":
-        raise HTTPException(409, "Skenario sedang berjalan")
-    bus.run_id = "manual"
-    return reset_all()
+def sim_reset(x_api_key: str | None = Header(default=None)):
+    _require_admin(x_api_key)
+    with RUN_LOCK:
+        if _running():
+            raise HTTPException(409, "Skenario sedang berjalan")
+        bus.run_id = "manual"
+        return reset_all()
 
 
 @app.get("/sim/config")
@@ -314,12 +370,17 @@ def sim_config():
 
 
 @app.post("/sim/config")
-def sim_set_config(body: dict):
+def sim_set_config(body: dict, x_api_key: str | None = Header(default=None)):
+    _require_admin(x_api_key)
+    _strategy(body)
+    for k in ("adaptive", "auto_officer"):
+        if k in body and not isinstance(body[k], bool):
+            raise HTTPException(422, f"field {k} harus boolean")
     for k in ("strategy", "adaptive", "auto_officer"):
         if k in body:
             STATE[k] = body[k]
     if "bus_delay_s" in body:
-        bus.delay_s = float(body["bus_delay_s"])
+        bus.delay_s = _num(body, "bus_delay_s", bus.delay_s, 0.0, 5.0)
     cfg = {k: STATE[k] for k in ("strategy", "adaptive", "auto_officer")}
     return {"state": STATE, "enterprises": broadcast_config(cfg)}
 
@@ -336,27 +397,37 @@ def run_scenario(sid: str, strategy: str, auto_officer: bool, bus_delay: float, 
                  policy_overrides: dict | None = None) -> None:
     sc = SCENARIOS[sid]
     run = STATE["run"]
+    def _check(results: dict, what: str) -> None:
+        failed = {e: r["error"] for e, r in results.items() if isinstance(r, dict) and r.get("error")}
+        if failed:  # satu perusahaan mati -> hasil KPI tidak valid, hentikan run dengan pesan jelas
+            raise RuntimeError(f"{what} gagal untuk {', '.join(failed)}: {failed}")
+
+    def _wait(step: str) -> None:
+        if not bus.wait_idle():
+            run.setdefault("warnings", []).append(f"bus belum idle setelah {step} (timeout)")
+
     try:
         bus.run_id = run_id
-        reset_all()
+        _check(reset_all(), "reset")
         bus.delay_s = bus_delay
         STATE.update({"strategy": strategy, "adaptive": True, "auto_officer": auto_officer, "scenario": sid})
-        broadcast_config({"strategy": strategy, "adaptive": True, "auto_officer": auto_officer, "sim_time_h": 0.0})
+        _check(broadcast_config({"strategy": strategy, "adaptive": True, "auto_officer": auto_officer,
+                                 "sim_time_h": 0.0}), "konfigurasi strategi")
         overrides = {**sc.get("policy_overrides", {}), **(policy_overrides or {})}
-        for eid, pol in overrides.items():  # eksperimen sensitivitas kebijakan (dipulihkan saat reset)
-            requests.post(f"{api_url(eid)}/admin/policy", json=pol, headers=H, timeout=10)
+        # eksperimen sensitivitas kebijakan (dipulihkan saat reset)
+        _check({eid: _post_admin(eid, "/admin/policy", pol) for eid, pol in overrides.items()}, "override kebijakan")
         run["policy_overrides"] = overrides
         run["step"] = "baseline: start_of_day"
         inject("start_of_day", "oceanline.eta_agent", {"description": "Awal hari operasi"}, at=0.0)
-        bus.wait_idle()
+        _wait("start_of_day")
         run["baseline"] = take_snapshot("baseline")["ecosystem"]
         if strategy == "static":
             STATE["adaptive"] = False
-            broadcast_config({"adaptive": False})
+            _check(broadcast_config({"adaptive": False}), "mode static")
         for ev in sc["events"]:
             run["step"] = f"event {ev['type']} @ {ev['at']}"
             inject(ev["type"], ev["target"], ev["payload"], at=ev["at"])
-            bus.wait_idle()
+            _wait(ev["type"])
         final = take_snapshot("after_events")
         run["after"] = final["ecosystem"]
         run["utilities"] = final["local_utilities"]
@@ -379,18 +450,27 @@ def scenarios():
 
 
 @app.post("/scenario/run")
-def scenario_run(body: dict):
+def scenario_run(body: dict, x_api_key: str | None = Header(default=None)):
+    _require_admin(x_api_key)
     sid = body.get("scenario_id", "S1_vessel_delay")
     if sid not in SCENARIOS:
-        raise HTTPException(404, "skenario tidak dikenal")
-    if STATE.get("run") and STATE["run"].get("status") == "RUNNING":
-        raise HTTPException(409, "Skenario lain sedang berjalan")
-    run_id = f"RUN-{datetime.now().strftime('%H%M%S')}-{uuid.uuid4().hex[:4]}"
-    STATE["run"] = {"run_id": run_id, "scenario": sid, "strategy": body.get("strategy", "collaborative"),
-                    "status": "RUNNING", "started_at": datetime.now().isoformat(timespec="seconds"), "step": "reset"}
-    threading.Thread(target=run_scenario, daemon=True, args=(
-        sid, body.get("strategy", "collaborative"), bool(body.get("auto_officer", True)),
-        float(body.get("bus_delay_s", 0.25)), run_id, body.get("policy_overrides"))).start()
+        raise HTTPException(404, f"skenario tidak dikenal; pilihan: {list(SCENARIOS)}")
+    strategy = _strategy(body, "collaborative")
+    delay = _num(body, "bus_delay_s", 0.25, 0.0, 5.0)
+    auto_officer = body.get("auto_officer", True)
+    if not isinstance(auto_officer, bool):
+        raise HTTPException(422, "field auto_officer harus boolean")
+    overrides = body.get("policy_overrides")
+    if overrides is not None and (not isinstance(overrides, dict) or not set(overrides) <= set(ENTERPRISES)):
+        raise HTTPException(422, "policy_overrides harus objek {<perusahaan>: {...}}")
+    with RUN_LOCK:  # cek & set status RUNNING secara atomik
+        if _running():
+            raise HTTPException(409, "Skenario lain sedang berjalan")
+        run_id = f"RUN-{datetime.now().strftime('%H%M%S')}-{uuid.uuid4().hex[:4]}"
+        STATE["run"] = {"run_id": run_id, "scenario": sid, "strategy": strategy, "status": "RUNNING",
+                        "started_at": datetime.now().isoformat(timespec="seconds"), "step": "reset"}
+    threading.Thread(target=run_scenario, daemon=True,
+                     args=(sid, strategy, auto_officer, delay, run_id, overrides)).start()
     return STATE["run"]
 
 
@@ -408,14 +488,18 @@ def scenario_runs():
 
 
 @app.post("/sim/start-day")
-def start_day():
+def start_day(x_api_key: str | None = Header(default=None)):
     """Mode manual: mulai hari operasi tanpa reset (dipakai dashboard)."""
+    _require_admin(x_api_key)
+    if _running():
+        raise HTTPException(409, "Skenario sedang berjalan")
     return inject("start_of_day", "oceanline.eta_agent", {"description": "Awal hari operasi"}, at=0.0)
 
 
 @app.post("/sim/wait-idle")
-def wait_idle(timeout: float = 120):
-    ok = bus.wait_idle(timeout=timeout)
+def wait_idle(timeout: float = 120, x_api_key: str | None = Header(default=None)):
+    _require_admin(x_api_key)
+    ok = bus.wait_idle(timeout=max(0.0, min(timeout, 600.0)))
     return {"idle": ok, "pending": bus.pending()}
 
 
@@ -426,8 +510,9 @@ def kpi_now():
 
 
 @app.post("/kpi/snapshot")
-def kpi_snapshot(body: dict):
-    return take_snapshot(body.get("label", "manual"))
+def kpi_snapshot(body: dict, x_api_key: str | None = Header(default=None)):
+    _require_admin(x_api_key)
+    return take_snapshot(str(body.get("label", "manual"))[:60])
 
 
 @app.get("/kpi/history")

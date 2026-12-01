@@ -53,7 +53,8 @@ Alternatif: menu **Run and Debug** (`F5`) → pilih *"Ekosistem lengkap (run_all
 2. Tab **🎬 Skenario & Lingkungan** → pilih **S1 – Cuaca buruk: V001 terlambat ±4 jam**, strategi **Collaborative**,
    jeda pesan 0,4 dtk → **Reset & jalankan skenario**.
 3. Tab **💬 Komunikasi Agen** (aktifkan *Auto-refresh*): lihat diagram sekuens pesan
-   `ETA_UPDATE → PROPOSE → COUNTER_PROPOSE → ACCEPT → CONFIRM → container_availability → delivery_plan`.
+   `eta_update (ALERT) → PROPOSE → COUNTER_PROPOSE → CONFIRM → container_availability → delivery_plan`
+   (penerimaan counter oleh SmartPort tercatat sebagai ACCEPT di log negosiasi, lalu dikonfirmasi lewat CONFIRM).
 4. Tab **🤝 Negosiasi**: SmartPort menawarkan opsi A, OceanLine membalas dengan opsi C (+1 mobile crane),
    SmartPort berkonsesi di ronde 2 → opsi dengan objektif global terbaik.
 5. Tab **🧠 Decision Trace**: alasan setiap keputusan (perceive → reason → decide → act).
