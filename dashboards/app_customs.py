@@ -439,10 +439,10 @@ with tabs[1]:
             md("<div class='cu-empty'>Belum ada keputusan petugas.</div>")
         else:
             c = st.columns(4)
-            f_lane = c[0].multiselect("Jalur final", list(LANE.values()), key="h_lane")
-            f_dec = c[1].multiselect("Keputusan", list(DECISION.values()), key="h_dec")
-            f_ai = c[2].multiselect("AI vs petugas", ["Mengikuti AI", "Override AI"], key="h_ai")
-            f_kind = c[3].multiselect("Jenis", ["Manusia nyata", "Tersimulasi"], key="h_kind")
+            f_lane = c[0].multiselect("Jalur final", list(LANE.values()), key="h_lane", placeholder="Semua")
+            f_dec = c[1].multiselect("Keputusan", list(DECISION.values()), key="h_dec", placeholder="Semua")
+            f_ai = c[2].multiselect("AI vs petugas", ["Mengikuti AI", "Override AI"], key="h_ai", placeholder="Semua")
+            f_kind = c[3].multiselect("Jenis", ["Manusia nyata", "Tersimulasi"], key="h_kind", placeholder="Semua")
             for col, val in (("Jalur final", f_lane), ("Keputusan", f_dec), ("AI vs petugas", f_ai), ("Jenis", f_kind)):
                 if val:
                     df = df[df[col].isin(val)]
