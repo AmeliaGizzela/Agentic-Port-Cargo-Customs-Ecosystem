@@ -62,17 +62,193 @@ yang *terinspirasi* spesifikasinya, bukan implementasi penuh.
 
 ## 3. Anggota & pembagian tugas
 
-> Isi nama masing-masing. Pembagian bagian presentasi di bawah diambil dari usulan di `CATATAN_PRESENTASI.md`, silakan diubah.
+### 3.1 Pembagian revisi per dashboard
 
-| Pembicara | Nama | Bagian presentasi | Bagian kode / laporan yang dipegang |
-|---|---|---|---|
-| A | _(isi)_ | Pembukaan + business problem + 5 perusahaan | _(isi)_ |
-| B | _(isi)_ | Arsitektur, A2A/MCP, governance, heterogenitas | _(isi)_ |
-| C | _(isi)_ | Model AI: OceanLine (ETA), SmartPort (MIP), GlobalCargo (VRPTW) | _(isi)_ |
-| D | _(isi)_ | Model AI: ImportExport (NLP), Customs (Isolation Forest), negosiasi & mediasi, schema mapping | _(isi)_ |
-| E | _(isi)_ | Demo live + hasil evaluasi + testing + penutup | _(isi)_ |
+**Fokus revisi:** tiap orang pegang **satu dashboard + server API-nya sendiri**. Tugasnya:
+1. **Mengembangkan dashboard** (rapikan tampilan, isi tab yang masih kurang).
+2. **Membenahi API** yang dipanggil dashboard itu.
+3. **Membereskan error** (di dashboard, di server, dan di log).
+4. **Satu role per dashboard** (sekarang tiap dashboard punya 2–3 pilihan peran waktu login).
+5. **Memastikan dashboard ↔ API-nya sendiri ↔ API perusahaan lain** bisa saling berkomunikasi.
 
-**Tanggal penting**
+| # | Dashboard | PIC | Branch | Dashboard | Server API | Role tunggal (usulan) |
+|---|---|---|---|---|---|---|
+| 1 | 🌐 Control Center | Kak Syakira | `revisi/control-center` | `:8500` `dashboards/app_control_center.py` | `:8000` `control_center/server.py` | Ecosystem Admin |
+| 2 | 🚢 OceanLine | _(isi nama)_ | `revisi/oceanline` | `:8501` `dashboards/app_oceanline.py` | `:8001` `enterprises/oceanline/server.py` | Fleet Operator |
+| 3 | ⚓ SmartPort | Jovi | `revisi/smartport` | `:8502` `dashboards/app_smartport.py` | `:8002` `enterprises/smartport/server.py` | Port Planner |
+| 4 | 🚚 GlobalCargo | Amar | `revisi/globalcargo` | `:8503` `dashboards/app_globalcargo.py` | `:8003` `enterprises/globalcargo/server.py` | Logistics Manager |
+| 5 | 📦 ImportExport | Adit | `revisi/importexport` | `:8504` `dashboards/app_importexport.py` | `:8004` `enterprises/importexport/server.py` | Trade Officer |
+| 6 | 🛃 Customs | Mas Iko | `revisi/customs` | `:8505` `dashboards/app_customs.py` | `:8005` `enterprises/customs/server.py` | Customs Officer |
+
+> Nama role di kolom terakhir baru usulan. Ganti kalau tim sepakat nama lain, tapi **tulis di tabel ini** supaya semua tahu.
+
+### 3.2 Aturan kerja supaya tidak bentrok
+
+- **Tiap orang hanya mengubah file milik dashboard-nya:** `dashboards/app_<nama>.py`, `enterprises/<nama>/*`, `data/<nama>/*`.
+- **File bersama** dipakai semua dashboard, jadi jangan diubah sembarangan:
+  - `dashboards/ui_common.py` (login, `get`/`post` ke API, header), `common/config.py` (port, role, API key), `common/enterprise_base.py` (route standar `/health`, `/a2a/inbox`, `/mcp`, `/admin/*`), `common/a2a.py`, `common/schema_mapping.py`.
+  - Kalau perlu mengubahnya, **bilang dulu di grup**. Kak Syakira (Control Center) yang merge perubahan file bersama.
+- **Urutan kerja:**
+  1. **Tahap 1 (Kak Syakira, duluan):** ubah `common/config.py` jadi satu role per perusahaan dan sesuaikan `login()` di `ui_common.py` (dropdown peran tidak perlu lagi kalau cuma satu role). Merge ke `main`.
+  2. **Tahap 2 (semua, paralel):** `git pull`, buat branch `revisi/<nama>`, kerjakan dashboard masing-masing.
+  3. **Tahap 3 (bareng):** tes komunikasi antar-perusahaan (bagian 3.5), jalankan semua test, lalu merge satu per satu lewat Pull Request.
+- Satu Pull Request = satu dashboard. Minta minimal satu anggota lain review sebelum merge.
+
+### 3.3 Checklist yang sama untuk semua dashboard
+
+Salin ke catatan masing-masing dan centang:
+
+- [ ] `git pull` → `git switch -c revisi/<nama>`
+- [ ] Jalankan `python run_all.py --open`, buka dashboard sendiri, **klik semua tab satu per satu**.
+- [ ] Catat setiap kotak merah `Gagal memanggil <perusahaan>/<path>` atau error Streamlit, lalu perbaiki.
+- [ ] Cek `logs/api_<nama>.log` dan `logs/dash_<nama>.log`, harus bersih dari `Traceback` / `Error`.
+- [ ] Cek tiap endpoint di tabel dashboard-mu (bagian 3.4) lewat Swagger `http://127.0.0.1:<port>/docs`, harus `200` dan datanya muncul di dashboard.
+- [ ] Cek route standar server-mu: `/health`, `/.well-known/agent-card.json`, `/governance`, `/audit`.
+- [ ] Ubah ke **satu role**: hapus/rapikan pengecekan role lain di dashboard (`user["role"] == ...`) dan di server.
+- [ ] Pastikan perusahaan lain yang **tidak diizinkan** `governance.json` tetap ditolak (`403`), dan yang diizinkan tetap bisa.
+- [ ] Jalankan skenario S1 dari Control Center, pastikan data di dashboard-mu ikut berubah.
+- [ ] Ambil screenshot baru per tab → ganti file lama di `docs/screenshots/`.
+- [ ] Tulis daftar perubahan di bagian "Catatan revisi" dashboard-mu (bawah tabel 3.4) → buat Pull Request.
+
+**Contoh cek API cepat di PowerShell** (ganti port, path, dan key sesuai tabel):
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:8001/api/v1/vessels -Headers @{ "X-API-Key" = "ol-demo-key" }
+```
+
+API key demo (dari `common/config.py`, bukan rahasia): Control Center `cc-demo-key` · OceanLine `ol-demo-key` ·
+SmartPort `sp-demo-key` · GlobalCargo `gc-demo-key` · ImportExport `ie-demo-key` · Customs `cu-demo-key`.
+
+### 3.4 Detail tugas per dashboard
+
+#### 1. 🌐 Control Center — Kak Syakira
+
+| | |
+|---|---|
+| Tab dashboard | Ekosistem · Skenario & Lingkungan · Komunikasi Agen · Negosiasi · Decision Trace · KPI & Evaluasi · Arsitektur & Agen |
+| Endpoint yang dipanggil dashboard | `/ecosystem/state` `/scenarios` `/scenario/run` `/scenario/status` `/sim/config` `/sim/reset` `/sim/start-day` `/env/inject` `/env/events` `/a2a/messages` `/a2a/conversations` `/trace` `/kpi` `/kpi/history` `/evaluation` `/registry` `/schema-mapping` |
+| Role sekarang → jadi | Ecosystem Admin, Auditor → **Ecosystem Admin** |
+
+Tugas khusus:
+- [ ] **Tahap 1:** ubah role di `common/config.py` (semua perusahaan) + `login()` di `dashboards/ui_common.py`, merge duluan.
+- [ ] Hapus logika `admin = user["role"] == "Ecosystem Admin"` (baris ±27) dan `disabled=not admin` di tombol, karena role-nya tinggal satu.
+- [ ] `cc_get()` (baris ±33) langsung `.json()` tanpa cek status. Kalau server balas 4xx/5xx, error-nya tidak jelas. Samakan dengan `cc_post()`: cek `status_code` dan tampilkan pesan.
+- [ ] Tab Negosiasi memanggil langsung `smartport /api/negotiations` (baris ±232). Pastikan diizinkan `enterprises/smartport/governance.json`, atau ganti lewat endpoint shared.
+- [ ] Pastikan kolom "U_i (peran)" di tab Arsitektur (baris ±376) ikut menampilkan role tunggal.
+- [ ] Jadi **koordinator tes komunikasi** (bagian 3.5) dan yang menjalankan `python -m pytest tests -v` terakhir.
+
+**Catatan revisi:** _(isi)_
+
+#### 2. 🚢 OceanLine — _(isi nama)_
+
+| | |
+|---|---|
+| Tab dashboard | Ringkasan · Pelacakan Kapal · Prediksi ETA (ML) · Negosiasi Sandar · Manifest · … |
+| Endpoint yang dipanggil dashboard | `/api/v1/vessels` `/api/v1/etaPredictions` `/api/v1/eta/predict` `/api/v1/model` `/api/v1/manifests` `/api/v1/negotiations` `/api/v1/berthWindows` `/api/v1/ais/live` `/api/v1/shared/kpi` |
+| Endpoint untuk perusahaan lain | `/api/v1/shared/fleetEta` (ETA ke ekosistem), tool MCP `get_manifest` (hanya Customs) |
+| Role sekarang → jadi | Fleet Operator, Commercial Manager, Viewer → **Fleet Operator** |
+
+Tugas khusus:
+- [ ] Merge branch `feature/oceanline-map` (peta street & satelit) ke `revisi/oceanline`. Selesaikan konflik di `dashboards/app_oceanline.py` supaya **layer AIS dan peta street/satelit dua-duanya jalan**.
+- [ ] Tab Pelacakan Kapal: cek peta tetap tampil walau `AISSTREAM_API_KEY` kosong (fitur AIS harus mati dengan rapi, tanpa error).
+- [ ] Tab Prediksi ETA: cek form what-if (`POST /api/v1/eta/predict`) dan tampilan interval P10/P90.
+- [ ] Cek MCP: Customs boleh panggil `get_manifest`, GlobalCargo harus ditolak.
+
+**Catatan revisi:** _(isi)_
+
+#### 3. ⚓ SmartPort — Jovi
+
+| | |
+|---|---|
+| Tab dashboard | Ringkasan · Jadwal Dermaga · Optimizer MIP (what-if) · Negosiasi · Yard & Kontainer · … |
+| Endpoint yang dipanggil dashboard | `/api/berth-plan` `/api/berth-plan/history` `/api/vessel-calls` `/api/negotiations` `/api/planner/what-if` `/api/yard/container-batches` `/api/yard/availability` `/api/shared/kpi` `/admin/config` |
+| Endpoint untuk perusahaan lain | `/api/shared/berth-plan`, `/api/negotiations` (dipakai Control Center) |
+| Role sekarang → jadi | Port Planner, Yard Supervisor, Viewer → **Port Planner** |
+
+Tugas khusus:
+- [ ] Tab Jadwal Dermaga: cek perbandingan versi jadwal (v2 vs v3) setelah S1 dan grafik Gantt tidak error saat jadwal kosong.
+- [ ] Tab Optimizer MIP: cek what-if (`POST /api/planner/what-if`) untuk input ekstrem (kapal di luar horizon, crane rusak).
+- [ ] Pastikan `/api/negotiations` tetap bisa dibaca Control Center (dipakai tab Negosiasi di dashboard Kak Syakira).
+- [ ] Pastikan `container_availability` ke GlobalCargo terkirim setelah jadwal berubah.
+
+**Catatan revisi:** _(isi)_
+
+#### 4. 🚚 GlobalCargo — Amar
+
+| | |
+|---|---|
+| Tab dashboard | Ringkasan · Jadwal Truk (VRPTW) · Jaringan Jalan · Job & Kontrak · … |
+| Endpoint yang dipanggil dashboard | `/gc/v2/Fleet` `/gc/v2/Jobs` `/gc/v2/TripPlan` `/gc/v2/RoadNetwork` `/gc/v2/Route` `/gc/v2/Contracts` `/gc/v2/Shared/DeliveryStatus` `/gc/v2/Shared/Kpi` |
+| Format khusus | Envelope `{Status, Data}`, waktu Unix epoch → dibuka lewat fungsi `data()` di dashboard (baris ±27) |
+| Role sekarang → jadi | Logistics Manager, Dispatcher, Viewer → **Logistics Manager** |
+
+Tugas khusus:
+- [ ] Cek fungsi `data()` menangani `Status` selain sukses (jangan sampai dashboard crash kalau `Data` kosong).
+- [ ] Tab Jaringan Jalan: jalankan S4 (banjir), pastikan rute pindah ke Kalimalang (84 → 156 menit) dan tampil di peta.
+- [ ] Tab Jadwal Truk: jalankan S5 (truk ditarik), pastikan jadwal ulang tampil tanpa error.
+- [ ] Cek CFP trucking/express dari ImportExport tetap diterima (koordinasi dengan Adit).
+
+**Catatan revisi:** _(isi)_
+
+#### 5. 📦 ImportExport — Adit
+
+| | |
+|---|---|
+| Tab dashboard | Ringkasan · Pengiriman & Kesiapan Dokumen · Analisis Dokumen (NLP) · Model NLP · Data Mentah (XML) · … |
+| Endpoint yang dipanggil dashboard | `/api/xml/pesanan` `/api/xml/pengiriman` `/api/xml/dokumen` `/api/xml/kesiapan` `/api/xml/dokumen/analisis` `/api/xml/model` `/api/xml/kontrak` `/api/xml/pemberitahuan-impor` `/api/xml/shared/status-pengiriman` `/api/xml/kpi` |
+| Format khusus | Semua API **XML** berbahasa Indonesia → diparse lewat fungsi `xml()` di dashboard (baris ±28) |
+| Role sekarang → jadi | Trade Officer, Procurement Manager, Viewer → **Trade Officer** |
+
+Tugas khusus:
+- [ ] Cek fungsi `xml()` tidak crash kalau XML kosong atau server mati.
+- [ ] Tab Analisis Dokumen: tes upload/tempel teks dokumen (`POST /api/xml/dokumen/analisis`) dengan dokumen rusak/acak.
+- [ ] Route `/api/xml/dokumen/teks` ada di server tapi belum dipakai dashboard. Pakai (mis. untuk lihat isi dokumen) atau hapus.
+- [ ] Jalankan S2 (dokumen susulan), pastikan SHP-003 berubah dari INCOMPLETE ke COMPLETE di dashboard.
+
+**Catatan revisi:** _(isi)_
+
+#### 6. 🛃 Customs — Mas Iko
+
+| | |
+|---|---|
+| Tab dashboard | Antrian Petugas · Deklarasi · Model Risiko · Aturan Kebijakan · Agen & Pesan · … |
+| Endpoint yang dipanggil dashboard | `/customs/api/review-queue` `/customs/api/declarations` `/customs/api/officer/decisions` (GET & POST) `/customs/api/risk-model` `/customs/api/risk/what-if` `/customs/api/policy-rules` `/customs/api/intel` `/customs/api/shared/kpi` `/admin/config` |
+| Endpoint untuk perusahaan lain | `/customs/api/shared/declaration-status` (status rilis ke SmartPort/GlobalCargo) |
+| Role sekarang → jadi | Customs Officer, Risk Analyst, Supervisor → **Customs Officer** |
+
+Tugas khusus (paling sensitif karena menyangkut human-in-the-loop):
+- [ ] Sekarang toggle "Keputusan Bea Cukai otomatis" hanya bisa diubah **Supervisor** (`app_customs.py` baris ±31 dan ±34). Kalau role tinggal Customs Officer, pindahkan hak itu ke Customs Officer.
+- [ ] Server tetap harus **menolak keputusan tanpa role petugas** (`enterprises/customs/agents.py` baris ±134). Jangan dihapus. Ini syarat "AI tidak pernah merilis sendiri".
+- [ ] Test integrasi `test_customs_requires_human_decision` mengirim role `Risk Analyst` dan berharap ditolak. Pastikan tetap lulus.
+- [ ] Rapikan sebutan "Supervisor" di `agents.py` dan `governance.json` kalau role itu dihapus.
+- [ ] Alur HITL: matikan mode otomatis → jalankan S0 → Tahan SHP-006 (MERAH) dan Setujui SHP-002 → cek SmartPort dan GlobalCargo ikut berubah.
+
+**Catatan revisi:** _(isi)_
+
+### 3.5 Tes komunikasi antar-perusahaan (Tahap 3, bareng)
+
+Setelah semua dashboard beres, jalankan **satu laptop** dengan `python run_all.py --open`, lalu cek alur ini. Yang
+bertanggung jawab adalah dua PIC di kolom "Dicek oleh".
+
+| # | Alur | Cara memicu | Yang harus terlihat | Dicek oleh | ✓ |
+|---|---|---|---|---|---|
+| 1 | OceanLine → SmartPort (ETA → negosiasi sandar) | Skenario S1 | Pesan `ETA_UPDATE → PROPOSE → COUNTER_PROPOSE → ACCEPT → CONFIRM` di Control Center; jadwal dermaga berubah | OceanLine + Jovi | [ ] |
+| 2 | Negosiasi buntu → mediasi Control Center | Skenario S8 | 3 ronde buntu → `MEDIATION_REQUEST` → opsi C | Kak Syakira + Jovi | [ ] |
+| 3 | SmartPort → GlobalCargo (kontainer siap → truk) | Skenario S1 / S3 | `container_availability` → `delivery_plan`; jadwal truk berubah | Jovi + Amar | [ ] |
+| 4 | ImportExport ↔ GlobalCargo (Contract Net trucking) | Skenario S0 / S5 | CFP → PROPOSE → ACCEPT; kontrak muncul di dua dashboard | Adit + Amar | [ ] |
+| 5 | ImportExport → Customs (dokumen → deklarasi) | Skenario S2 | Deklarasi SHP-003 masuk antrian Customs | Adit + Mas Iko | [ ] |
+| 6 | Customs → SmartPort → GlobalCargo (rilis → replanning truk) | S0 dengan mode otomatis OFF, lalu Setujui di Customs | Status rilis berubah, truk dijadwal ulang | Mas Iko + Jovi + Amar | [ ] |
+| 7 | Customs → OceanLine (MCP `get_manifest`) | Skenario S6 | Customs boleh, GlobalCargo ditolak `403` | Mas Iko + OceanLine | [ ] |
+| 8 | Semua → Control Center (KPI & trace) | Semua skenario | Tab KPI & Decision Trace terisi dari 5 perusahaan | Kak Syakira | [ ] |
+| 9 | Test otomatis | `python run_all.py --no-dash` lalu `python -m pytest tests -v` | Semua test lulus (sekarang 17) | Kak Syakira | [ ] |
+
+### 3.6 Pembagian presentasi
+
+Ikut pembagian dashboard: tiap orang menjelaskan **perusahaan + model AI + dashboard** yang dia pegang. Kak Syakira
+membuka (business problem, arsitektur, Control Center) dan menutup (hasil evaluasi KPI). Urutan demo mengikuti alur
+skenario S1 (lihat `CATATAN_PRESENTASI.md` bagian 4).
+
+### 3.7 Tanggal penting
 
 | Apa | Tanggal | Catatan |
 |---|---|---|
@@ -201,6 +377,7 @@ merge dan memastikan layer AIS + peta street/satelit tetap jalan dua-duanya.
 > Centang `[x]` kalau sudah selesai, tulis nama di belakangnya.
 
 **Kode**
+- [ ] Revisi per dashboard sesuai bagian 3 (checklist detail ada di 3.3–3.5) — _(semua)_
 - [ ] Putuskan & merge `feature/oceanline-map` ke `main` (selesaikan konflik di `dashboards/app_oceanline.py`) — _(PIC)_
 - [ ] Jalankan ulang semua test setelah merge — _(PIC)_
 
@@ -252,3 +429,4 @@ merge dan memastikan layer AIS + peta street/satelit tetap jalan dua-duanya.
 | Tanggal | Siapa | Perubahan |
 |---|---|---|
 | 01/12/2026 | _(isi)_ | Draft awal catatan projek dibuat |
+| 01/12/2026 | _(isi)_ | Tambah pembagian revisi per dashboard (bagian 3.1–3.6) |
