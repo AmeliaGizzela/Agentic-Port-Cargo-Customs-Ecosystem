@@ -167,3 +167,73 @@ def test_document_request_only_with_human_officer():
     assert requests.get(f"{CU}/customs/api/document-requests", headers=CU_H, timeout=10).json()["requests"] == []
     k = _kpi()
     assert k["released"] == k["declarations"] and k["released_without_human_approval"] == 0
+
+
+# ------------------------------------------------------------------ fitur lanjutan (A, B, E, F) + web app
+def test_risk_thresholds_default_identical_and_xml_cross_check():
+    from enterprises.customs import insights
+    from enterprises.customs.risk_model import DEFAULT_THRESHOLDS
+    assert DEFAULT_THRESHOLDS["P3_value"] == 0.35 and DEFAULT_THRESHOLDS["P5_pct"] == 0.85
+    xml = ("<DaftarDokumen><Dokumen><id_dokumen>X_INVOICE</id_dokumen><jenis_prediksi>INVOICE</jenis_prediksi>"
+           "<keyakinan>0.99</keyakinan><nama_file>X_INVOICE.txt</nama_file><hasil_ekstraksi>{\"total_value_usd\": 100.0, "
+           "\"hs_code\": \"8517.13\", \"origin\": \"China\", \"consignee\": \"PT A\"}</hasil_ekstraksi></Dokumen>"
+           "<Dokumen><id_dokumen>X_PL</id_dokumen><jenis_prediksi>PACKING_LIST</jenis_prediksi><keyakinan>0.9</keyakinan>"
+           "<hasil_ekstraksi>{\"gross_weight_kg\": 1030, \"containers\": 1}</hasil_ekstraksi></Dokumen></DaftarDokumen>")
+    docs = insights.parse_ie_documents(xml)
+    d = {"customs_value_usd": 80.0, "hs_code": "8517.13", "origin_country": "China", "gross_weight_kg": 1000,
+         "containers": 1, "importer": "PT A", "bl_no": "B1", "has_permit": 0, "fta_scheme": None}
+    res = insights.cross_check(d, docs, None, restricted=False)
+    st = {r["field"]: r["status"] for r in res["rows"]}
+    assert st["Nilai pabean (USD)"] == "fail" and st["Berat kotor (kg)"] == "warn" and st["Kode HS"] == "ok"
+    assert res["counts"]["fail"] >= 1 and "tidak cocok" in res["summary"]
+
+
+def test_override_learning_suggests_only_with_evidence():
+    import json as _j
+    from enterprises.customs import insights
+    dec = [{"decision": "APPROVE", "ai_lane": "YELLOW", "final_lane": "GREEN", "ai_rules": _j.dumps(["P5"]),
+            "declaration_no": f"AJU-{i}", "is_simulated_human": 0} for i in range(2)]
+    res = insights.override_learning(dec)
+    assert [s["rule"] for s in res["suggestions"]] == ["P5"] and res["suggestions"][0]["proposed"] > 0.85
+    assert insights.override_learning(dec[:1])["suggestions"] == []           # data terlalu sedikit -> tidak ada usulan
+    follow = [{**x, "final_lane": "YELLOW"} for x in dec]
+    assert insights.override_learning(follow)["suggestions"] == []            # petugas mengikuti AI -> tidak ada usulan
+
+
+@live
+def test_advanced_features_connected_to_other_enterprises():
+    _run_s0(auto_officer=False)
+    _idle()
+    q = _queue()
+    # E: tenggat dari ETA kapal (manifest OceanLine)
+    assert q["SHP-006"]["eta_deadline"]["vessel_id"] == "V003" and q["SHP-006"]["eta_deadline"]["slack_h"] > 0
+    # A + B: cek silang dokumen ImportExport x manifest OceanLine, counterfactual
+    x = requests.get(f"{CU}/customs/api/declarations/{q['SHP-005']['declaration_no']}/insights", headers=CU_H, timeout=30).json()
+    rows = {r["field"]: r for r in x["cross_check"]["rows"]}
+    assert rows["Berat kotor (kg)"]["status"] == "warn"                       # PL 151.200 vs B/L 150.000 kg
+    assert any("OceanLine" in s["source"] for s in rows["Jumlah kontainer"]["sources"])
+    assert "P7" in x["counterfactual"]["options"][0]["removes_rules"]
+    y = requests.get(f"{CU}/customs/api/declarations/{q['SHP-006']['declaration_no']}/insights", headers=CU_H, timeout=30).json()
+    assert y["counterfactual"]["current_lane"] == "RED" and y["counterfactual"]["options"][0]["new_lane"] in ("YELLOW", "GREEN")
+    assert [s["done"] for s in y["timeline"]] == [True, True, True, False, False]
+    # permintaan dokumen otomatis membawa langkah penyelesaian, tanpa skor risiko
+    req = requests.get(f"{CU}/customs/api/document-requests", headers=CU_H, timeout=10).json()["requests"][0]
+    assert req["resolution"] and "anomal" not in str(req)
+    # F: dua kali petugas menurunkan KUNING (P5) -> HIJAU -> usulan; terapkan hanya oleh Customs Officer + alasan
+    for ship in ("SHP-001", "SHP-005"):
+        assert _post({"declaration_no": q[ship]["declaration_no"], "decision": "APPROVE", "final_lane": "GREEN",
+                      "officer": "pytest", "notes": "diteliti"}).json()["followed_ai"] is False
+    learn = requests.get(f"{CU}/customs/api/policy-learning", headers=CU_H, timeout=10).json()
+    assert any(s["rule"] == "P5" for s in learn["suggestions"])
+    url = f"{CU}/customs/api/policy-learning/apply"
+    assert requests.post(url, json={"rule": "P5", "notes": "x"}, headers={**CU_H, "X-User-Role": "Risk Analyst"}).status_code == 403
+    assert requests.post(url, json={"rule": "P5"}, headers={**CU_H, "X-User-Role": OFFICER_ROLE}).status_code == 422
+    r = requests.post(url, json={"rule": "P5", "notes": "pytest"}, headers={**CU_H, "X-User-Role": OFFICER_ROLE})
+    assert r.status_code == 200 and r.json()["applied"]["P5_pct"] > 0.85
+    r = requests.post(f"{CU}/customs/api/policy-learning/reset", headers={**CU_H, "X-User-Role": OFFICER_ROLE})
+    assert r.json()["applied"] == {}
+    assert requests.get(f"{CU}/audit?limit=5", headers=CU_H).json()["chain"]["valid"]
+    assert _kpi()["released_without_human_approval"] == 0
+    # web app tersedia di server Customs
+    assert requests.get(f"{CU}/ui/", timeout=10).status_code == 200
+    assert requests.get(f"{CU}/ui/config.json", timeout=10).json()["role"] == OFFICER_ROLE
