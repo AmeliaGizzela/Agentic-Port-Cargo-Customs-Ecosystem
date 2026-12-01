@@ -22,11 +22,12 @@
   "decision_policy": {
     "lane_hours": {"GREEN": 0.5, "YELLOW": 3.0, "RED": 8.0},
     "red_inspection_after_discharge_h": 6.0,
-    "importer_scores": {"PT ImportExport Corp": 0.85}
+    "importer_scores": {"PT ImportExport Corp": 0.85},
+    "request_missing_documents": true
   },
   "human_approval_required": [
-    "SEMUA keputusan release (SPPB), hold, dan penolakan wajib oleh petugas Bea Cukai (role Customs Officer/Supervisor)",
-    "Mode simulasi 'auto_officer' hanya proxy manusia untuk evaluasi KPI dan dicatat sebagai keputusan manusia tersimulasi"
+    "SEMUA keputusan release (SPPB), hold, dan penolakan wajib oleh petugas Bea Cukai (role Customs Officer)",
+    "Mode simulasi 'auto_officer' hanya proxy manusia untuk evaluasi KPI dan dicatat sebagai keputusan manusia tersimulasi; hanya role Customs Officer yang dapat menyalakannya dari dashboard"
   ],
   "ai_limits": [
     "AI tidak dapat memberikan persetujuan kepabeanan; AI hanya merekomendasikan jalur & menjelaskan alasannya",

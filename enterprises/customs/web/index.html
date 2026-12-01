@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Customs · Meja Petugas</title>
+<link rel="stylesheet" href="/ui/static/style.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="side">
+    <div class="brand"><span class="logo">◆</span><span>BEA&nbsp;CUKAI</span></div>
+    <label class="side-search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="search" placeholder="Cari AJU / shipment..." autocomplete="off"></label>
+    <nav id="nav">
+      <a href="#/" data-r="home"><svg viewBox="0 0 24 24"><path d="M3 11 12 4l9 7v9H3z"/></svg>Beranda</a>
+      <div class="grp">Deklarasi</div>
+      <a href="#/antrian" data-r="antrian"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h5"/></svg>Antrian Petugas<span class="cnt" id="nav-q">0</span></a>
+      <a href="#/semua" data-r="semua"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Semua Deklarasi</a>
+      <a href="#/riwayat" data-r="riwayat"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>Riwayat Keputusan</a>
+      <div class="grp">Kecerdasan</div>
+      <a href="#/belajar" data-r="belajar"><svg viewBox="0 0 24 24"><path d="M4 18 9 12l4 3 7-9"/><circle cx="20" cy="6" r="1.5"/></svg>Belajar dari Petugas</a>
+      <a href="#/model" data-r="model"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/><circle cx="12" cy="12" r="8"/></svg>Model Risiko</a>
+      <div class="grp">Ekosistem</div>
+      <a href="#/pesan" data-r="pesan"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H8l-4 4z"/></svg>Pesan A2A</a>
+      <a href="#/audit" data-r="audit"><svg viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/></svg>Audit & Governance</a>
+    </nav>
+    <div class="side-bottom">
+      <div class="notif" id="notif"><div class="nh"><b>Notifikasi</b></div><div id="notif-body">Memuat…</div></div>
+      <label class="mode"><input type="checkbox" id="auto-toggle"><span class="sw"></span><span id="mode-text">Petugas manusia</span></label>
+      <div class="me"><div class="av" id="me-av">CO</div><div><b id="me-name">demo.customs</b><small>Customs Officer</small></div></div>
+    </div>
+  </aside>
+  <main class="main">
+    <header class="crumbs" id="crumbs"></header>
+    <section id="view" class="view"></section>
+  </main>
+</div>
+<div id="toast" class="toast"></div>
+<div id="login" class="login hidden">
+  <form id="login-form" class="login-card">
+    <div class="brand dark"><span class="logo">◆</span><span>BEA&nbsp;CUKAI</span></div>
+    <h2>Meja Petugas</h2>
+    <p class="muted">Login simulasi (data &amp; pengguna fiktif). AI hanya merekomendasikan; keputusan rilis selalu oleh petugas.</p>
+    <label>Nama pengguna<input id="login-name" value="demo.customs"></label>
+    <label>Peran<input value="Customs Officer" disabled></label>
+    <button class="btn dark" type="submit">Masuk</button>
+  </form>
+</div>
+<script src="/ui/static/app.js"></script>
+</body>
+</html>

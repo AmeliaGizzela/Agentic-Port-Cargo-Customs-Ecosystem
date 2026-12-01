@@ -297,13 +297,49 @@ Belum dikerjakan: screenshot baru `docs/screenshots/4x_importexport_*.png` (tamp
 | Role sekarang → jadi | Customs Officer, Risk Analyst, Supervisor → **Customs Officer** |
 
 Tugas khusus (paling sensitif karena menyangkut human-in-the-loop):
-- [ ] Sekarang toggle "Keputusan Bea Cukai otomatis" hanya bisa diubah **Supervisor** (`app_customs.py` baris ±31 dan ±34). Kalau role tinggal Customs Officer, pindahkan hak itu ke Customs Officer.
-- [ ] Server tetap harus **menolak keputusan tanpa role petugas** (`enterprises/customs/agents.py` baris ±134). Jangan dihapus. Ini syarat "AI tidak pernah merilis sendiri".
-- [ ] Test integrasi `test_customs_requires_human_decision` mengirim role `Risk Analyst` dan berharap ditolak. Pastikan tetap lulus.
-- [ ] Rapikan sebutan "Supervisor" di `agents.py` dan `governance.json` kalau role itu dihapus.
-- [ ] Alur HITL: matikan mode otomatis → jalankan S0 → Tahan SHP-006 (MERAH) dan Setujui SHP-002 → cek SmartPort dan GlobalCargo ikut berubah.
+- [x] Sekarang toggle "Keputusan Bea Cukai otomatis" hanya bisa diubah **Supervisor** (`app_customs.py` baris ±31 dan ±34). Kalau role tinggal Customs Officer, pindahkan hak itu ke Customs Officer.
+- [x] Server tetap harus **menolak keputusan tanpa role petugas** (`enterprises/customs/agents.py` baris ±134). Jangan dihapus. Ini syarat "AI tidak pernah merilis sendiri".
+- [x] Test integrasi `test_customs_requires_human_decision` mengirim role `Risk Analyst` dan berharap ditolak. Pastikan tetap lulus.
+- [x] Rapikan sebutan "Supervisor" di `agents.py` dan `governance.json` kalau role itu dihapus.
+- [x] Alur HITL: matikan mode otomatis → jalankan S0 → Tahan SHP-006 (MERAH) dan Setujui SHP-002 → cek SmartPort dan GlobalCargo ikut berubah.
 
-**Catatan revisi:** _(isi)_
+**Catatan revisi** (branch `revisi/customs`, 01/12/2026 — Mas Iko):
+
+*Role tunggal (wajib 3.4 #6)*
+- `OfficerDesk.decide` tetap menolak semua role selain **Customs Officer** (HTTP 403), termasuk tanpa header role. Sebutan Supervisor dihapus dari `agents.py`, `governance.json`, dashboard, `docs/LAPORAN.md` (4.5) dan `CATATAN_PRESENTASI.md`.
+- Toggle `auto_officer` di sidebar sekarang untuk Customs Officer.
+
+*Agentic (AI tetap hanya merekomendasikan)*
+- **Penjelasan per deklarasi** (`explanation` di `/customs/api/review-queue` & `/customs/api/declarations`): skor anomali + persentil, aturan P1–P9 yang terpicu, nilai % harga referensi, kalimat alasan jalur.
+- **Permintaan dokumen A2A:** `verification_agent` mengirim `REQUEST document_request` ke `importexport.document_agent` bila izin lartas tidak ada atau konsistensi dokumen < 0,90 (di S0: SHP-005, konsistensi 0,85). Payload tanpa skor risiko. Otomatis hanya saat **auto_officer OFF** (+ flag `decision_policy.request_missing_documents`), jadi run evaluasi tidak mendapat pesan tambahan. Petugas juga bisa menekan tombol "Minta dokumen" (`POST /customs/api/officer/request-documents`). Terlihat di tab 🤖 Agen & Pesan.
+- **Cek keputusan:** Tahan/Tolak wajib alasan; Setujui jalur MERAH wajib catatan + `confirm_red` → kalau tidak, HTTP 422 dan status tidak berubah. Keputusan/jalur yang tidak dikenal juga 422 (dulu jatuh ke REJECTED atau 404).
+- **Audit:** tiap keputusan di hash-chain + `officer_decisions` memuat rekomendasi AI, `followed_ai` (mengikuti/override), waktu tunggu dan target jalur. Kolom baru ditambahkan otomatis ke database lama (migrasi).
+- **KPI meja petugas** (`GET /customs/api/officer/kpi`, internal Customs, tidak masuk J): antrian yang melewati target (HIJAU 0,5 j · KUNING 3 j · MERAH 8 j), porsi keputusan yang mengikuti AI (semua & manusia nyata), keputusan dalam target, rata-rata tunggu per jalur.
+- **Temuan Control Center ditindaklanjuti:** decision trace global dari `risk_agent` tidak lagi memuat skor anomali, aturan, dan isi nota intelijen (sesuai `data_minimization`); detail tetap di audit lokal Customs.
+
+*Dashboard `app_customs.py`*
+- Antrian petugas berupa kartu: warna jalur, no. aju & importir, penjelasan AI, garis waktu tunggu vs target, form Setujui/Tahan/Tolak + catatan + centang konfirmasi MERAH. Urut: AI-sarankan-tahan, lalu MERAH → KUNING → HIJAU, lalu paling lama menunggu.
+- Tab baru **🗂️ Riwayat Keputusan** (filter jalur, keputusan, mengikuti/override AI, manusia nyata/tersimulasi). Tab Model Risiko: penjelasan bahasa awam, tooltip ⓘ untuk angka, what-if tetap ada. Tab Agen & Pesan: daftar permintaan dokumen.
+- Error API tampil jelas seperti `_cc_call` (`Gagal memanggil customs GET /path → kode: detail`); bila server Customs mati hanya muncul satu banner. Gaya mengikuti revisi OceanLine, huruf diperbesar untuk proyektor (dicek di zoom 125%).
+- Screenshot `docs/screenshots/50`–`53_customs_*.png` diganti.
+
+*Tahap lanjutan: web app petugas + fitur agentik lintas perusahaan*
+- **Web app petugas** di `http://127.0.0.1:8005/ui/` (`enterprises/customs/web/`, HTML/CSS/JS tanpa CDN, bisa offline). Gaya dashboard SaaS minimal: sidebar hitam, kartu per deklarasi dengan progress bar, halaman detail dengan stepper proses (Diterima → Verifikasi → Rekomendasi AI → Keputusan petugas → Status ke SmartPort & ImportExport). Memakai API & agen yang sama; dashboard Streamlit :8505 tetap ada (tombol "Buka dashboard web petugas") sebagai cadangan. Tidak ada file bersama yang diubah.
+- **A. Cek silang 3 sumber:** `verification_agent` membaca dokumen asli hasil NLP ImportExport (`/api/xml/dokumen`, resource `dokumen` yang memang hanya untuk Customs) dan manifest OceanLine, lalu membandingkan per field (nilai, HS, asal, berat, kontainer, consignee, B/L, izin, COO). Contoh: SHP-005 berat packing list 151.200 kg vs B/L 150.000 kg → "toleransi".
+- **B. Apa yang mengubah jalur (counterfactual):** perubahan minimal yang menurunkan jalur atau menghapus aturan, mis. SHP-006 MERAH → KUNING bila nilai pabean ≥ USD 252.000 (35% referensi). Langkah yang bisa dilakukan importir ikut dikirim di `REQUEST document_request` ke ImportExport (`how_to_resolve`), tanpa skor risiko.
+- **E. Tenggat dari kapal:** ETA di manifest OceanLine → jam selesai bongkar; antrian bisa diurutkan per jam bongkar.
+- **F. Belajar dari petugas:** statistik override per aturan → usulan ambang (mis. P5 85% → 88% setelah 2 dari 2 keputusan diturunkan petugas). Berlaku hanya bila Customs Officer menyetujui + alasan (403/422), diaudit `POLICY_THRESHOLD_CHANGE`, antrian dinilai ulang, dan kembali ke default saat reset. Ambang default tidak berubah (`DEFAULT_THRESHOLDS`).
+- Screenshot baru `docs/screenshots/54`–`57_customs_web_*.png`.
+
+*Hasil cek (ekosistem dijalankan dari branch ini)*
+- `python -m pytest tests/test_algorithms.py -v` → 12 passed. `python -m pytest tests -v` (server jalan) → **25 passed** (18 lama + 7 baru di `tests/test_customs.py`).
+- `python -m simulation.run_evaluation` → `results/evaluation_summary.md` **identik** dengan versi di `main` (27 run); di `evaluation_results.csv` hanya kolom `runtime_s` yang beda, jumlah pesan sama. Hasil evaluasi tidak di-commit.
+- Alur HITL (3.5 no. 6): S0 tanpa proxy → Tahan SHP-006 → SmartPort `HOLD`; Setujui SHP-002 → SmartPort `RELEASED` 00:30, GlobalCargo plan versi naik dan SHP-006 keluar dari jadwal truk. `released_without_human_approval` = 0.
+- 8 tab dashboard Customs diklik semua tanpa kotak error; `logs/api_customs.log` dan `logs/dash_customs.log` bersih dari `Traceback`.
+
+*Perlu ditindaklanjuti*
+- **Kak Syakira (koordinator test):** setelah branch ini di-merge, total test jadi **25** (16 unit + 9 integrasi). Angka "18 passed" di slide 26, `LAPORAN.md` 7.1, dan cheat sheet `CATATAN_PRESENTASI.md` belum diubah di branch ini karena menyangkut file presentasi bersama.
+- **Adit (ImportExport):** `document_agent` belum punya handler `document_request` (pesan diterima `DELIVERED` lalu diabaikan). Kalau mau, tambahkan balasan / tampilkan di dashboard ImportExport.
 
 ### 3.5 Tes komunikasi antar-perusahaan (Tahap 3, bareng)
 
@@ -516,3 +552,5 @@ merge dan memastikan layer AIS + peta street/satelit tetap jalan dua-duanya.
 | 01/12/2026 | Adit | Isi catatan revisi ImportExport (bagian 3.4 nomor 5) |
 | 01/12/2026 | Amelia | Revisi OceanLine selesai (3.4 no. 2): merge peta street/satelit + AIS, satu role, catatan revisi & screenshot baru |
 | 01/12/2026 | Kak Syakira (Control Center) | To-do bagian 8: slide 26 jadi "18 passed", angka slide dicek terhadap `results/`, catatan untuk PIC SmartPort |
+| 01/12/2026 | Mas Iko (Customs) | Revisi Customs: centang tugas & isi catatan revisi (3.4 no. 6), role tunggal Customs Officer, penjelasan AI, permintaan dokumen A2A, cek keputusan, KPI petugas, test baru (22 passed) |
+| 01/12/2026 | Mas Iko (Customs) | Tahap lanjutan Customs: web app petugas :8005/ui, cek silang 3 sumber, counterfactual, tenggat ETA kapal, belajar dari petugas; 25 passed, evaluasi tidak berubah |
