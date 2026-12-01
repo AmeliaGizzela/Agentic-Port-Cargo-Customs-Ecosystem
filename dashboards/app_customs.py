@@ -1,10 +1,9 @@
 """Dashboard Customs Authority (port 8505) - role tunggal: Customs Officer.
 
 Human-in-the-loop: AI (risk_agent + verification_agent) hanya MEREKOMENDASIKAN jalur dan menjelaskan alasannya;
-petugas Bea Cukai yang memutuskan Setujui / Tahan / Tolak. Gaya tampilan mengikuti revisi OceanLine
-(hero, petunjuk "cara baca", kartu, angka dengan tooltip ⓘ) dan dibuat besar agar terbaca di proyektor (zoom 110-125%).
+petugas Bea Cukai yang memutuskan Setujui / Tahan / Tolak. Tampilan memakai design system bersama
+(dashboards/ui_common.py, docs/STANDAR_UI.md) yang diturunkan dari web app petugas Customs (:8005/ui).
 """
-import html
 import sys
 from pathlib import Path
 
@@ -21,7 +20,6 @@ EID = "customs"
 OFFICER_ROLE = "Customs Officer"
 LANE = {"GREEN": "HIJAU", "YELLOW": "KUNING", "RED": "MERAH"}
 LANE_ICON = {"GREEN": "🟢", "YELLOW": "🟡", "RED": "🔴"}
-LANE_COLOR = {"GREEN": "#22A06B", "YELLOW": "#E8A33D", "RED": "#E5484D"}
 LANE_MEANING = {"GREEN": "dokumen langsung diproses, tanpa pemeriksaan",
                 "YELLOW": "petugas meneliti dokumen dulu", "RED": "barang diperiksa fisik"}
 RISK_ORDER = {"RED": 0, "YELLOW": 1, "GREEN": 2}
@@ -45,67 +43,22 @@ ISTILAH = {
     "violation": "Persentase deklarasi historis (sintetis) yang terbukti melanggar.",
 }
 
+# Gaya dasar dari ui_common (design system bersama). Di sini hanya elemen khas meja petugas.
 CSS = """
 <style>
-html, body, .stApp {font-size:17px;}
-.block-container {max-width:1320px; padding-top:3rem; padding-bottom:4rem;}
-[data-testid="stAppDeployButton"] {display:none;}
-.stTabs [data-baseweb="tab-list"] {gap:4px; border-bottom:1px solid rgba(127,127,127,.18); flex-wrap:wrap;}
-.stTabs [data-baseweb="tab"] {padding:10px 16px; border-radius:10px 10px 0 0;}
-.stTabs [data-baseweb="tab"] p {font-size:16px; font-weight:600;}
-.stTabs [aria-selected="true"] {background:rgba(122,74,0,.10);}
-.cu-hero {background:linear-gradient(120deg,#3B2A10 0%,#7A4A00 55%,#B7791F 100%); color:#fff; border-radius:18px;
-  padding:22px 28px; display:flex; justify-content:space-between; align-items:flex-end; gap:18px; flex-wrap:wrap;
-  margin-bottom:8px; box-shadow:0 10px 30px rgba(59,42,16,.25);}
-.cu-hero .eyebrow {font-size:13px; letter-spacing:.12em; text-transform:uppercase; opacity:.8; font-weight:600;}
-.cu-hero h1 {color:#fff; font-size:30px; font-weight:800; margin:4px 0 6px; padding:0; line-height:1.15;}
-.cu-hero p {margin:0; opacity:.9; font-size:16px; max-width:640px;}
-.cu-chips {display:flex; gap:8px; flex-wrap:wrap;}
-.cu-chip {background:rgba(255,255,255,.15); border:1px solid rgba(255,255,255,.28); border-radius:999px;
-  padding:6px 12px; font-size:14px; font-weight:500; white-space:nowrap;}
-.cu-hint {border-left:4px solid #B7791F; background:rgba(183,121,31,.08); border-radius:0 10px 10px 0;
-  padding:10px 14px; margin:4px 0 16px; font-size:16px; line-height:1.55;}
-.cu-hint .muted {opacity:.75; font-size:15px;}
-.cu-banner {display:flex; gap:14px; align-items:center; border-radius:14px; padding:14px 18px; margin:0 0 14px; border:1px solid;}
-.cu-banner .ic {width:38px; height:38px; border-radius:50%; display:flex; align-items:center; justify-content:center;
-  font-size:18px; font-weight:800; color:#fff; flex:none;}
-.cu-banner b {font-size:17px;} .cu-banner span {opacity:.85; font-size:15px;}
-.cu-banner.ok {background:rgba(34,160,107,.10); border-color:rgba(34,160,107,.35);} .cu-banner.ok .ic {background:#22A06B;}
-.cu-banner.warn {background:rgba(232,163,61,.10); border-color:rgba(232,163,61,.4);} .cu-banner.warn .ic {background:#E8A33D;}
-.cu-banner.bad {background:rgba(229,72,77,.10); border-color:rgba(229,72,77,.4);} .cu-banner.bad .ic {background:#E5484D;}
-.cu-kpis {display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin-bottom:18px;}
-.cu-kpi {background:rgba(127,127,127,.06); border:1px solid rgba(127,127,127,.16); border-radius:14px; padding:12px 16px;}
-.cu-kpi .lbl {font-size:15px; opacity:.75; font-weight:500;}
-.cu-kpi .val {font-size:30px; font-weight:800; margin-top:2px; line-height:1.2;}
-.cu-kpi .sub {font-size:13px; opacity:.65; margin-top:2px;}
-.cu-kpi.bad .val {color:#E5484D;} .cu-kpi.ok .val {color:#22A06B;} .cu-kpi.sm .val {font-size:18px; line-height:1.4;}
-.cu-i {display:inline-block; width:18px; height:18px; line-height:18px; text-align:center; border-radius:50%;
-  font-size:12px; font-weight:700; background:rgba(127,127,127,.18); cursor:help; margin-left:4px; vertical-align:1px;}
-.cu-card-head {display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap;
-  border-left:6px solid var(--accent); padding:2px 0 6px 14px; margin-bottom:6px;}
-.cu-card-head .no {font-size:14px; font-weight:700; opacity:.65; letter-spacing:.03em;}
-.cu-card-head .title {font-size:21px; font-weight:800; line-height:1.25; margin:2px 0;}
-.cu-card-head .meta {font-size:15px; opacity:.8;}
-.cu-badge {display:inline-block; border-radius:999px; padding:5px 13px; font-size:15px; font-weight:800;
-  color:#fff; background:var(--accent); white-space:nowrap;}
-.cu-status {display:inline-block; border-radius:999px; padding:3px 10px; font-size:13px; font-weight:700;
-  background:rgba(127,127,127,.15); margin-left:6px;}
-.cu-ai {border-left:4px solid #9B51E0; background:rgba(155,81,224,.08); border-radius:0 10px 10px 0;
-  padding:10px 14px; margin:2px 0 10px; font-size:16px; line-height:1.55;}
-.cu-ai .lbl {font-size:13px; font-weight:800; letter-spacing:.06em; color:#9B51E0; text-transform:uppercase;}
-.cu-facts {display:flex; gap:8px; flex-wrap:wrap; margin:6px 0 8px;}
-.cu-fact {background:rgba(127,127,127,.08); border:1px solid rgba(127,127,127,.18); border-radius:10px;
-  padding:6px 10px; font-size:15px;} .cu-fact b {font-size:17px;}
-.cu-rule {font-size:15px; padding:4px 0; border-top:1px solid rgba(127,127,127,.12);}
-.cu-rule code {font-weight:800;}
-.cu-wait {margin:4px 0 8px;} .cu-wait .t {display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; font-size:15px;}
-.cu-bar {height:10px; background:rgba(127,127,127,.15); border-radius:999px; overflow:hidden; margin-top:4px;}
-.cu-bar span {display:block; height:100%; border-radius:999px;}
-.cu-doc {font-size:14px; background:rgba(47,128,237,.08); border:1px solid rgba(47,128,237,.3); border-radius:10px;
-  padding:8px 12px; margin:6px 0;}
-.cu-empty {border:1px dashed rgba(127,127,127,.35); border-radius:14px; padding:18px 20px; font-size:16px; line-height:1.7;}
-.cu-explain {font-size:16px; line-height:1.6;} .cu-explain ul, .cu-explain ol {margin:4px 0 10px 20px;}
-.stButton button, .stFormSubmitButton button {font-size:16px; font-weight:700; min-height:44px;}
+[class*="st-key-cuq_"] {border-left:6px solid var(--lane, #c3c7cd) !important;}
+[class*="st-key-cuq_RED"] {--lane:var(--ds-red);} [class*="st-key-cuq_YELLOW"] {--lane:var(--ds-yellow);}
+[class*="st-key-cuq_GREEN"] {--lane:var(--ds-green);}
+.cu-qtop {display:grid; grid-template-columns:1fr minmax(220px,38%); gap:20px; align-items:center;
+  padding:2px 4px 12px; border-bottom:1px solid var(--ds-line);}
+.cu-qtop .no {font-size:13.5px; color:var(--ds-muted); margin-top:3px;}
+.cu-qbody {display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:14px; padding:12px 4px 4px;}
+.cu-rule {padding:7px 0; border-top:1px solid var(--ds-line); font-size:14.5px; line-height:1.45;}
+.cu-rule b {display:inline-block; min-width:30px;}
+.cu-doc {font-size:14.5px; background:#e8effd; border:1px solid #c9d8fb; border-radius:10px; padding:8px 12px; margin:6px 0;}
+.cu-dhead {font-size:17px; font-weight:700; margin:2px 0 6px;}
+.cu-explain {font-size:15.5px; line-height:1.6;} .cu-explain ul, .cu-explain ol {margin:4px 0 10px 20px;}
+@media (max-width:900px) {.cu-qtop {grid-template-columns:1fr;}}
 </style>
 """
 
@@ -113,26 +66,22 @@ ui.setup(EID)
 st.markdown(CSS, unsafe_allow_html=True)
 user = ui.login(EID)
 if not user:
-    st.markdown("<div class='cu-hero'><div><div class='eyebrow'>Customs Authority · Bea Cukai</div>"
-                "<h1>Meja petugas Bea Cukai</h1><p>Masuk lewat panel kiri. Ini login simulasi, cukup klik "
-                "<b>Masuk</b>. Role <b>Customs Officer</b> yang memberi keputusan.</p></div></div>",
-                unsafe_allow_html=True)
+    ui.page_header(EID, "Meja petugas Bea Cukai",
+                   "Masuk lewat panel kiri. Ini login simulasi, cukup klik <b>Masuk</b>. "
+                   "Role <b>Customs Officer</b> yang memberi keputusan.")
     st.stop()
 refresh = ui.auto_refresh_toggle("rf_cu")
 can_decide = user["role"] == OFFICER_ROLE
 
 
 # ----------------------------------------------------------------------------- util
-def esc(x) -> str:
-    return html.escape(str(x)) if x is not None else "-"
-
-
-def md(s: str) -> None:
-    st.markdown(s, unsafe_allow_html=True)
+esc, md = ui.esc, ui.md
+hint, banner = ui.hint, ui.banner   # komponen bersama (docs/STANDAR_UI.md)
+LANE_TONE = {"GREEN": "green", "YELLOW": "yellow", "RED": "red"}
 
 
 def info_i(tip: str) -> str:
-    return f"<span class='cu-i' title='{esc(tip)}'>ⓘ</span>"
+    return f"<span class='ds-tip' title='{esc(tip)}'>i</span>"
 
 
 def koma(x, nd: int = 1) -> str:
@@ -194,30 +143,17 @@ def api(method: str, path: str, body=None, role: str | None = None, quiet: bool 
         return None
 
 
-def hint(tujuan: str, cara_baca: str) -> None:
-    md(f"<div class='cu-hint'>{tujuan}<br><span class='muted'><b>Cara baca:</b> {cara_baca}</span></div>")
-
-
-def banner(level: str, judul: str, detail: str = "") -> None:
-    ic = {"ok": "✓", "warn": "!", "bad": "!"}[level]
-    md(f"<div class='cu-banner {level}'><div class='ic'>{ic}</div><div><b>{judul}</b>"
-       f"{'<br><span>' + detail + '</span>' if detail else ''}</div></div>")
-
-
 def kpis(items: list[tuple]) -> None:
-    """items = [(label, nilai, keterangan, tooltip, level)]"""
-    cells = "".join(f"<div class='cu-kpi {lvl}'><div class='lbl'>{esc(lbl)}{info_i(tip)}</div>"
-                    f"<div class='val'>{esc(val)}</div><div class='sub'>{esc(sub)}</div></div>"
-                    for lbl, val, sub, tip, lvl in items)
-    md(f"<div class='cu-kpis'>{cells}</div>")
+    """items = [(label, nilai, keterangan, tooltip, level)] - level ok/bad/'' diteruskan ke ui.kpis."""
+    ui.kpis([(lbl, val, sub, tip, {"ok": "green", "bad": "red"}.get(lvl, "")) for lbl, val, sub, tip, lvl in items])
 
 
 def kosong(apa: str) -> None:
-    md(f"<div class='cu-empty'><b>{apa}</b><br>Deklarasi masuk setelah ada skenario di simulasi:<br>"
-       f"1. Buka <a href='{dash_url('control_center')}' target='_blank'>Control Center</a>, tab "
-       f"<b>Skenario &amp; Lingkungan</b>.<br>2. Matikan <b>Keputusan Bea Cukai otomatis</b> agar petugas yang "
-       f"memutuskan, pilih <b>S0 – Kondisi normal</b>, klik <b>Reset &amp; jalankan skenario</b>.<br>"
-       f"3. Kembali ke halaman ini.</div>")
+    ui.empty(f"<b>{apa}</b><br>Deklarasi masuk setelah ada skenario di simulasi:<br>"
+             f"1. Buka <a href='{dash_url('control_center')}' target='_blank'>Control Center</a>, tab "
+             f"<b>Skenario &amp; Lingkungan</b>.<br>2. Matikan <b>Keputusan Bea Cukai otomatis</b> agar petugas yang "
+             f"memutuskan, pilih <b>S0 – Kondisi normal</b>, klik <b>Reset &amp; jalankan skenario</b>.<br>"
+             f"3. Kembali ke halaman ini.")
 
 
 # ----------------------------------------------------------------------------- header + sidebar
@@ -233,12 +169,11 @@ with st.sidebar:
             st.rerun()
 
 mode = "Proxy tersimulasi" if cfg.get("auto_officer") else "Petugas manusia"
-md(f"<div class='cu-hero'><div><div class='eyebrow'>Customs Authority · Meja petugas Bea Cukai</div>"
-   f"<h1>AI merekomendasikan, petugas memutuskan</h1>"
-   f"<p>Setiap deklarasi impor dinilai risikonya oleh AI. Rilis (SPPB), tahan, dan tolak hanya bisa dilakukan "
-   f"petugas.</p></div>"
-   f"<div class='cu-chips'><span class='cu-chip'>🕒 Waktu simulasi {ui.clock(cfg.get('sim_time_h'))} WIB</span>"
-   f"<span class='cu-chip'>✋ Mode: {mode}</span><span class='cu-chip'>👤 {esc(user['role'])}</span></div></div>")
+ui.page_header(EID, "AI merekomendasikan, petugas memutuskan",
+               "Setiap deklarasi impor dinilai risikonya oleh AI. Rilis (SPPB), tahan, dan tolak hanya bisa dilakukan "
+               "petugas.", page="Meja petugas",
+               chips=[f"🕒 Waktu simulasi {ui.clock(cfg.get('sim_time_h'))} WIB", f"✋ Mode: {mode}",
+                      f"👤 {esc(user['role'])}"])
 
 if not cfg and api("GET", "/health", quiet=True) is None:  # satu pesan jelas, bukan error berulang di tiap tab
     banner("bad", f"Server Customs (port 8005) tidak menjawab di {api_url(EID)}.",
@@ -250,39 +185,56 @@ st.link_button("✨ Buka dashboard web petugas (baru)", f"{api_url(EID)}/ui/", t
                help="Versi web app dengan cek silang dokumen, tenggat kapal, counterfactual, dan belajar dari petugas. "
                     "Memakai API & agen yang sama.")
 
-tabs = st.tabs(["✋ Antrian Petugas", "🗂️ Riwayat Keputusan", "📋 Deklarasi", "🧠 Model Risiko", "📜 Aturan Kebijakan",
-                "🤖 Agen & Pesan", "🔎 Data Explorer", "🔒 Audit & Governance"])
+tabs = st.tabs(["Antrian Petugas", "Riwayat Keputusan", "Semua Deklarasi", "Model Risiko", "Aturan Kebijakan",
+                "Agen & Pesan", "Data Explorer", "Audit & Governance"])
 
 
 # ----------------------------------------------------------------------------- 1. Antrian petugas
 def wait_html(d: dict) -> str:
+    """Bilah lama menunggu vs target jalur (ui.progress)."""
     w, t = d.get("wait_h"), d.get("target_h")
     if w is None or not t:
         return ""
     ratio = min(w / t, 1.0)
     over = w > t
-    color = "#E5484D" if over else ("#E8A33D" if ratio >= 0.7 else "#22A06B")
-    label = "melewati target" if over else "dalam target"
-    return (f"<div class='cu-wait'><div class='t'><span>Menunggu <b>{fmt_jam(w)}</b> dari target "
-            f"<b>{fmt_jam(t)}</b>{info_i(ISTILAH['tunggu'])}</span><span style='color:{color};font-weight:700'>"
-            f"{label}</span></div><div class='cu-bar'><span style='width:{max(ratio, 0.02) * 100:.0f}%;"
-            f"background:{color}'></span></div></div>")
+    tone = "red" if over else ("yellow" if ratio >= 0.7 else "green")
+    label = "melewati target" if over else f"{ratio:.0%} dari target"
+    return ui.progress(f"Menunggu <b>{fmt_jam(w)}</b> / target {fmt_jam(t)} {info_i(ISTILAH['tunggu'])}", label,
+                       max(ratio, 0.02) * 100, tone)
 
 
 def explanation_html(d: dict) -> str:
     e = d.get("explanation") or {}
     if not e:
-        return "<div class='cu-ai'><span class='lbl'>Penjelasan AI</span><br>Belum ada penilaian risiko.</div>"
-    facts = (f"<div class='cu-facts'>"
-             f"<span class='cu-fact'>Skor anomali <b>{koma(e.get('anomaly_score'), 3)}</b> · persentil "
-             f"<b>{pct(e.get('anomaly_percentile'))}</b>{info_i(ISTILAH['anomali'])}</span>"
-             f"<span class='cu-fact'>Nilai barang <b>{koma(e.get('value_pct_of_reference'), 0)}%</b> dari harga "
-             f"referensi{info_i(ISTILAH['nilai'])}</span></div>")
-    rules = "".join(f"<div class='cu-rule'><code>{esc(r.split(' ', 1)[0])}</code> {esc(r.split(' ', 1)[1])}</div>"
+        return ui.ai_box("Belum ada penilaian risiko.", "Penjelasan AI")
+    pctl = e.get("anomaly_percentile") or 0
+    vpct = e.get("value_pct_of_reference") or 0
+    meters = ui.meters([
+        ("Skor anomali", f"{koma(e.get('anomaly_score'), 3)} <small style='font-size:13px;font-weight:500'>persentil "
+                         f"{pct(e.get('anomaly_percentile'))}</small>", pctl * 100,
+         "red" if pctl >= 0.97 else ("yellow" if pctl >= 0.85 else "green")),
+        ("Nilai vs harga referensi", f"{koma(vpct, 0)}%", min(vpct, 100),
+         "red" if vpct < 35 else ("yellow" if vpct < 60 else "green"))])
+    rules = "".join(f"<div class='cu-rule'><b>{esc(r.split(' ', 1)[0])}</b> {esc(r.split(' ', 1)[1])}</div>"
                     for r in e.get("rules_fired", []))
     rules = rules or "<div class='cu-rule'>Tidak ada aturan risiko P1–P9 yang terpicu.</div>"
-    return (f"<div class='cu-ai'><span class='lbl'>Penjelasan AI (rekomendasi, bukan keputusan)</span><br>"
-            f"{esc(e.get('summary'))}{facts}{rules}</div>")
+    tips = (f"<div style='font-size:12.5px;color:var(--ds-muted);margin-top:-6px'>Arti angka: skor anomali "
+            f"{info_i(ISTILAH['anomali'])} · nilai vs referensi {info_i(ISTILAH['nilai'])}</div>")
+    return ui.ai_box(esc(e.get("summary")), "Rekomendasi, bukan keputusan") + meters + tips + rules
+
+
+def flow_html(d: dict) -> str:
+    """Stepper alur deklarasi (sama dengan halaman detail di web app petugas)."""
+    e = d.get("explanation") or {}
+    rec = d.get("recommended_lane") or "GREEN"
+    manifest = "cocok dengan manifest OceanLine" if d.get("manifest_match", 1) else "TIDAK cocok dengan manifest"
+    return ui.stepper([
+        ("Diterima dari ImportExport", waktu(d.get("submitted_at")), "PIB via A2A REQUEST"),
+        ("Verifikasi manifest", "", manifest),
+        ("Rekomendasi AI", "", f"risk_agent: jalur {LANE.get(rec, rec)}" if e else "belum dinilai"),
+        ("Keputusan petugas", "", "menunggu Customs Officer"),
+        ("Status ke SmartPort & ImportExport", "", ""),
+    ], 3)
 
 
 def decision_form(d: dict) -> None:
@@ -328,20 +280,26 @@ def decision_form(d: dict) -> None:
 
 def queue_card(d: dict) -> None:
     rec = d.get("recommended_lane") or "GREEN"
-    accent = LANE_COLOR.get(rec, "#888")
-    badge = "AI: TAHAN" if d["status"] == "HOLD_RECOMMENDED" else f"AI: {LANE[rec]}"
-    with st.container(border=True):
-        md(f"<div class='cu-card-head' style='--accent:{accent}'><div>"
-           f"<div class='no'>{esc(d['declaration_no'])} · {esc(d['shipment_ref'])}"
-           f"<span class='cu-status'>{esc(STATUS.get(d['status'], d['status']))}</span></div>"
-           f"<div class='title'>{esc(d['importer'])}</div>"
-           f"<div class='meta'>HS {esc(d['hs_code'])} {esc(d['description'])} · asal {esc(d['origin_country'])} · "
-           f"USD {koma(d['customs_value_usd'], 0)} · {koma(d['gross_weight_kg'], 0)} kg · {d['containers']} kontainer · "
-           f"kapal {esc(d['vessel_id'])}</div></div>"
-           f"<span class='cu-badge'>{LANE_ICON.get(rec, '')} {badge}</span></div>")
+    hold = d["status"] == "HOLD_RECOMMENDED"
+    badge = ui.badge("AI: TAHAN" if hold else LANE[rec], "red" if hold else LANE_TONE.get(rec, "gray"))
+    rules = (d.get("explanation") or {}).get("rule_ids") or []
+    with st.container(border=True, key=f"cuq_{rec}_{d['declaration_no']}"):
+        md(f"<div class='cu-qtop'><div><div class='ds-rtitle'>{esc(d['declaration_no'])} — {esc(d['description'])} "
+           f"({esc(d['origin_country'])}){badge}</div><div class='no'>{esc(STATUS.get(d['status'], d['status']))}</div>"
+           f"</div>{wait_html(d)}</div>"
+           f"<div class='cu-qbody'>"
+           f"<div class='ds-kv'><div class='k'>Aturan terpicu</div><div class='v'>"
+           f"{''.join(ui.tag(r) for r in rules) or 'tidak ada'}</div></div>"
+           f"<div class='ds-kv'><div class='k'>Importir · Shipment</div><div class='v'>{esc(d['importer'])} · "
+           f"{esc(d['shipment_ref'])}</div></div>"
+           f"<div class='ds-kv'><div class='k'>Nilai pabean</div><div class='v strong'>USD {koma(d['customs_value_usd'], 0)}"
+           f"<small>HS {esc(d['hs_code'])} · {koma(d['gross_weight_kg'], 0)} kg · {d['containers']} kontainer</small>"
+           f"</div></div>"
+           f"<div class='ds-kv'><div class='k'>Kapal</div><div class='v'>{esc(d['vessel_id'])}</div></div></div>")
+        md(flow_html(d))
         c1, c2 = st.columns([3, 2], gap="large")
         with c1:
-            md(explanation_html(d) + wait_html(d))
+            md("<div class='cu-dhead'>Penjelasan AI</div>" + explanation_html(d))
             e = d.get("explanation") or {}
             if e.get("verification"):
                 with st.expander("Verifikasi manifest kapal (verification_agent)"):
@@ -359,6 +317,7 @@ def queue_card(d: dict) -> None:
                         st.toast(f"Permintaan dokumen terkirim ({res.get('message_id')})", icon="📨")
                         st.rerun()
         with c2:
+            md("<div class='cu-dhead'>Keputusan petugas</div>")
             decision_form(d)
 
 
@@ -366,9 +325,10 @@ def queue_card(d: dict) -> None:
 def queue():
     hint("Deklarasi yang menunggu keputusan Anda. AI sudah menilai risikonya dan menjelaskan alasannya; "
          "keputusan Setujui / Tahan / Tolak tetap di tangan petugas.",
-         "kartu diurutkan dari risiko tertinggi (<b style='color:#E5484D'>MERAH</b> → "
-         "<b style='color:#E8A33D'>KUNING</b> → <b style='color:#22A06B'>HIJAU</b>), lalu yang paling lama menunggu. "
-         "Garis waktu di kartu = lama menunggu dibanding target jalurnya. Arahkan kursor ke ⓘ untuk arti angka.")
+         "kartu diurutkan dari risiko tertinggi (<b style='color:#e5484d'>MERAH</b> → "
+         "<b style='color:#b7791f'>KUNING</b> → <b style='color:#1f9d63'>HIJAU</b>), lalu yang paling lama menunggu. "
+         "Garis warna kiri = jalur rekomendasi AI; bilah kanan atas = lama menunggu dibanding target jalurnya. "
+         "Arahkan kursor ke (i) untuk arti angka.")
     k = api("GET", "/customs/api/shared/kpi")
     ok = api("GET", "/customs/api/officer/kpi", quiet=True) or {}
     q = api("GET", "/customs/api/review-queue")
@@ -376,11 +336,20 @@ def queue():
         return
     lk = k["local_kpi"]
     viol = lk["released_without_human_approval"]
+    ui.summary_cards([("Menunggu petugas", f"{lk['awaiting_officer']} Deklarasi", "blue", "≡"),
+                      ("Dirilis (SPPB)", f"{lk['released']} Deklarasi", "green", "✓"),
+                      ("Ditahan", f"{lk['on_hold']} Deklarasi", "orange", "✕")])
+    reds = [d for d in q["queue"] if d.get("recommended_lane") == "RED"]
+    teks = f"<b>{len(q['queue'])}</b> deklarasi menunggu keputusan"
+    if reds:
+        teks += f", termasuk <b>{len(reds)} MERAH</b> (" + ", ".join(esc(d["shipment_ref"]) for d in reds) + ")"
+    reqd = [d["shipment_ref"] for d in q["queue"] if d.get("document_requests")]
+    teks += "." + (f" verification_agent sudah meminta dokumen ke ImportExport untuk <b>{esc(', '.join(reqd))}</b>."
+                   if reqd else "")
+    ui.insight(teks, "Ringkasan AI hari ini")
     kpis([("Deklarasi", lk["declarations"], "masuk hari ini", "Semua deklarasi impor yang diterima.", ""),
-          ("Menunggu petugas", lk["awaiting_officer"], f"{ok.get('queue_over_target', 0)} melewati target",
+          ("Lewat target", ok.get("queue_over_target", 0), f"dari {len(q['queue'])} di antrian",
            ISTILAH["tunggu"], "bad" if ok.get("queue_over_target") else ""),
-          ("Dirilis (SPPB)", lk["released"], "sudah boleh keluar", "Deklarasi yang disetujui petugas.", ""),
-          ("Ditahan", lk["on_hold"], "menunggu pemeriksaan", "Deklarasi berstatus HOLD.", ""),
           ("Mengikuti AI", pct(ok.get("followed_ai_share")), f"{ok.get('overrides', 0)} override",
            ISTILAH["ikut_ai"], ""),
           ("Rilis tanpa persetujuan manusia", viol, "wajib 0", ISTILAH["tanpa_manusia"], "bad" if viol else "ok")])
@@ -399,6 +368,7 @@ def queue():
         if not lk["declarations"]:
             kosong("Belum ada deklarasi.")
         return
+    ui.section("Butuh keputusan sekarang", f"{len(items)} deklarasi · urut dari risiko tertinggi")
     for d in items:
         queue_card(d)
 
@@ -423,8 +393,10 @@ with tabs[1]:
                "Hanya keputusan petugas sungguhan.", ""),
               ("Diputuskan dalam target", pct(ok.get("decided_within_target_share")), "waktu tunggu ≤ target jalur",
                ISTILAH["tunggu"], ""),
-              ("Rata-rata tunggu", " · ".join(f"{LANE[k]} {fmt_jam(v)}" for k, v in avg.items()) or "-",
-               "per jalur rekomendasi AI", ISTILAH["tunggu"], "sm")])
+              ])
+        if avg:
+            st.caption("Rata-rata waktu tunggu per jalur rekomendasi AI: "
+                       + " · ".join(f"{LANE[k]} {fmt_jam(v)}" for k, v in avg.items()))
         ref = {d["declaration_no"]: d for d in ds.get("declarations", [])}
         rows = []
         for x in log["decisions"]:
@@ -440,7 +412,7 @@ with tabs[1]:
                          "Catatan": x["notes"]})
         df = pd.DataFrame(rows)
         if df.empty:
-            md("<div class='cu-empty'>Belum ada keputusan petugas.</div>")
+            ui.empty("Belum ada keputusan petugas.")
         else:
             c = st.columns(4)
             f_lane = c[0].multiselect("Jalur final", list(LANE.values()), key="h_lane", placeholder="Semua")
@@ -499,7 +471,7 @@ with tabs[3]:
            "Satu aturan MERAH saja sudah cukup untuk jalur MERAH.</li>"
            "<li><b>Rekomendasi ke petugas.</b> AI hanya mengusulkan jalur + alasannya. Petugas yang memutuskan.</li>"
            "</ol></div>")
-    st.markdown("#### Coba sendiri (what-if)")
+    ui.section("Coba sendiri (what-if)")
     st.caption("Ubah data deklarasi khayalan di bawah dan lihat rekomendasi AI berubah. Tidak menyimpan apa pun.")
     c1, c2, c3 = st.columns(3)
     body = {"hs_code": c1.selectbox("Kode HS", ["8517.13", "8542.31", "2915.12", "7208.51", "5208.52", "8483.40"]),
@@ -537,7 +509,7 @@ with tabs[4]:
             f"{LANE_ICON[k]} {LANE[k]} {fmt_jam(v)}" for k, v in lh.items()) + f"  \n⚠️ {pr['note']}")
     intel = api("GET", "/customs/api/intel")
     if intel and intel["alerts"]:
-        st.markdown("**Nota hasil intelijen aktif (rahasia, tidak dibagikan)**")
+        ui.section("Nota hasil intelijen aktif", "rahasia, tidak dibagikan")
         st.dataframe(pd.DataFrame(intel["alerts"]), hide_index=True, width="stretch")
 
 
@@ -549,14 +521,14 @@ with tabs[5]:
     ui.agents_panel(EID)
     reqs = api("GET", "/customs/api/document-requests", quiet=True)
     if reqs and reqs["requests"]:
-        st.markdown("#### Permintaan dokumen ke ImportExport")
+        ui.section("Permintaan dokumen ke ImportExport")
         st.dataframe(pd.DataFrame([{"Waktu": waktu(x["requested_at"]), "No. aju": x["declaration_no"],
                                     "Shipment": x["shipment_ref"],
                                     "Dokumen": ", ".join(d["document"] for d in x["documents"]),
                                     "Alasan": "; ".join(d["reason"] for d in x["documents"]),
                                     "Oleh": x["requested_by"], "Pesan": x["message_id"]} for x in reqs["requests"]]),
                      hide_index=True, width="stretch")
-    st.markdown("#### Pesan A2A yang melibatkan Customs")
+    ui.section("Pesan A2A yang melibatkan Customs")
     ui.messages_panel(EID)
 
 
