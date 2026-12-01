@@ -7,16 +7,21 @@ from __future__ import annotations
 
 import json
 import re
+from pathlib import Path
 
+import requests
 from fastapi import Depends, Header, HTTPException
+from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from common import timeutil as tu
 from common.agent_base import EnterpriseContext
-from common.config import DATA_DIR, enterprise_db_path, model_dir
+from common.config import API_KEYS, DATA_DIR, api_url, enterprise_db_path, model_dir
 from common.db import Database
 from common.enterprise_base import consumer_from_key, create_enterprise_app, make_guard, register_tool
 from enterprises.customs.agents import OFFICER_ROLE, CustomsRepo, OfficerDesk, RiskAgent, VerificationAgent
+from enterprises.customs import insights
 from enterprises.customs.risk_model import RiskModel
 
 EID = "customs"
@@ -113,7 +118,8 @@ def review_queue(consumer: str = Depends(make_guard(ctx, "review_queue"))):
     rows = db.query("SELECT * FROM declarations WHERE status IN ('AWAITING_OFFICER','HOLD_RECOMMENDED','HOLD') "
                     "ORDER BY submitted_at")
     # urutan tetap seperti semula (submitted_at); dashboard mengurutkan sendiri per risiko lalu waktu tunggu
-    return {"queue": [{**_decl(r), **_wait(r)} for r in rows], "auto_officer": ctx.config.get("auto_officer"),
+    return {"queue": [{**_decl(r), **_wait(r), "eta_deadline": _eta(r)} for r in rows],
+            "auto_officer": ctx.config.get("auto_officer"),
             "sim_time_h": ctx.now()}
 
 
@@ -165,7 +171,9 @@ def request_documents(body: DocumentRequest, x_api_key: str | None = Header(defa
         missing = ver.missing_documents(d)
         if not missing:
             raise HTTPException(422, "Tidak ada dokumen yang terdeteksi kurang untuk deklarasi ini")
-        return ver.request_documents(d, missing, f"{body.officer} ({OFFICER_ROLE})")
+        cf = ctx.agents["risk_agent"].counterfactual(d)
+        return ver.request_documents(d, missing, f"{body.officer} ({OFFICER_ROLE})",
+                                     [o["change"] for o in cf["options"] if o["importer_can_fix"]])
 
 
 @app.get("/customs/api/officer/decisions", tags=["native"])
@@ -204,6 +212,7 @@ def document_requests(consumer: str = Depends(make_guard(ctx, "review_queue"))):
     rows = db.query("SELECT * FROM document_requests ORDER BY id DESC")
     for x in rows:
         x["documents"] = json.loads(x["documents"])
+        x["resolution"] = json.loads(x.get("resolution") or "[]")
     return {"requests": rows}
 
 
@@ -225,7 +234,7 @@ class WhatIf(BaseModel):
 
 @app.post("/customs/api/risk/what-if", tags=["native"])
 def what_if(body: WhatIf, consumer: str = Depends(make_guard(ctx, "risk_model"))):
-    return risk_model.assess(body.model_dump())
+    return risk_model.assess(body.model_dump(), thresholds=ctx.agents["risk_agent"].thresholds())
 
 
 @app.get("/customs/api/policy-rules", tags=["native"])
@@ -303,3 +312,161 @@ register_tool(ctx, "get_declaration_status", "Status deklarasi (tanpa detail ris
               lambda shipment_ref=None: {"declarations": [
                   {"shipment_ref": r["shipment_ref"], "status": r["status"], "release_at": r["release_at"]}
                   for r in db.query("SELECT * FROM declarations") if shipment_ref in (None, r["shipment_ref"])]})
+
+
+# ============================================================================ fitur lanjutan (A, B, E, F) + web app
+def _require_officer(x_api_key: str | None, x_user_role: str | None) -> None:
+    if consumer_from_key(x_api_key) != EID:
+        raise HTTPException(403, "Hanya sistem internal Customs")
+    if (x_user_role or "") != OFFICER_ROLE:
+        raise HTTPException(403, f"Hanya role {OFFICER_ROLE} yang boleh melakukan ini")
+
+
+def _eta(d: dict) -> dict | None:
+    m = db.one("SELECT * FROM manifests WHERE bl_no=?", (d["bl_no"],))
+    if not m:
+        return None
+    try:
+        eta_h = tu.from_iso(m["vessel_eta"])
+    except Exception:
+        return None
+    return insights.eta_deadline(dict(m), ctx.now(), eta_h)
+
+
+def _timeline(d: dict) -> list[dict]:
+    """Stepper proses: Diterima -> Verifikasi -> Rekomendasi AI -> Keputusan petugas -> Status ke SmartPort/ImportExport."""
+    first = db.one("SELECT * FROM risk_assessments WHERE declaration_no=? ORDER BY id LIMIT 1", (d["declaration_no"],))
+    dec = db.one("SELECT * FROM officer_decisions WHERE declaration_no=? ORDER BY id DESC LIMIT 1", (d["declaration_no"],))
+    chk = db.one("SELECT checked_at FROM document_checks WHERE declaration_no=?", (d["declaration_no"],))
+    lane = {"GREEN": "HIJAU", "YELLOW": "KUNING", "RED": "MERAH"}
+    steps = [
+        {"key": "received", "label": "Diterima dari ImportExport", "done": True, "at": d["submitted_at"],
+         "detail": f"PIB {d['declaration_no']} via A2A REQUEST customs_declaration"},
+        {"key": "verify", "label": "Verifikasi manifest & dokumen", "done": first is not None,
+         "at": (chk or {}).get("checked_at") or (first or {}).get("assessed_at"),
+         "detail": ("Cocok dengan manifest OceanLine" if d.get("manifest_match") else "Tidak cocok dengan manifest")
+         + (" · cek silang 3 sumber selesai" if chk else "")},
+        {"key": "ai", "label": "Rekomendasi AI", "done": first is not None, "at": (first or {}).get("assessed_at"),
+         "detail": f"risk_agent: jalur {lane.get(d.get('recommended_lane'), '-')}"},
+        {"key": "officer", "label": "Keputusan petugas", "done": dec is not None, "at": (dec or {}).get("decided_at"),
+         "detail": (f"{dec['decision']} oleh {dec['officer']}" + (" (tersimulasi)" if dec["is_simulated_human"] else ""))
+         if dec else "Menunggu Customs Officer"},
+        {"key": "release", "label": "Status ke SmartPort & ImportExport", "done": dec is not None,
+         "at": d.get("release_at") or (dec or {}).get("decided_at"),
+         "detail": ("INFORM customs_release terkirim" + (f" · rilis {d['release_at'][11:16]}" if d.get("release_at") else ""))
+         if dec else "-"},
+    ]
+    return steps
+
+
+@app.get("/customs/api/declarations/{declaration_no}/insights", tags=["native"])
+def declaration_insights(declaration_no: str, refresh: bool = False,
+                         consumer: str = Depends(make_guard(ctx, "declarations"))):
+    """Satu panggilan untuk halaman detail: penjelasan AI, cek silang 3 sumber (A), counterfactual (B),
+    tenggat dari ETA kapal (E), dan stepper proses."""
+    d = repo.declaration(declaration_no)
+    if d is None:
+        raise HTTPException(404, "deklarasi tidak ditemukan")
+    out = {**_decl(d), **_wait(d)}
+    cached = db.one("SELECT result FROM document_checks WHERE declaration_no=?", (declaration_no,))
+    if cached and not refresh:
+        out["cross_check"] = json.loads(cached["result"])
+    else:
+        try:
+            out["cross_check"] = ctx.agents["verification_agent"].cross_check_documents(d)
+        except Exception as exc:
+            out["cross_check"] = {"error": f"Dokumen ImportExport tidak dapat diambil ({exc.__class__.__name__})"}
+    out["counterfactual"] = ctx.agents["risk_agent"].counterfactual(repo.declaration(declaration_no))
+    out["eta_deadline"] = _eta(d)
+    out["timeline"] = _timeline(repo.declaration(declaration_no))
+    return out
+
+
+@app.get("/customs/api/policy-learning", tags=["native"])
+def policy_learning(consumer: str = Depends(make_guard(ctx, "review_queue"))):
+    """F. Belajar dari koreksi petugas: statistik per aturan + usulan ambang (belum diterapkan)."""
+    res = insights.override_learning(db.query("SELECT * FROM officer_decisions"), ctx.agents["risk_agent"].thresholds())
+    res["applied"] = ctx.governance["decision_policy"].get("risk_thresholds") or {}
+    return res
+
+
+class ApplySuggestion(BaseModel):
+    rule: str
+    officer: str = "Petugas-01"
+    notes: str = ""
+
+
+@app.post("/customs/api/policy-learning/apply", tags=["native"])
+def policy_learning_apply(body: ApplySuggestion, x_api_key: str | None = Header(default=None),
+                          x_user_role: str | None = Header(default=None)):
+    """Petugas menyetujui satu usulan -> ambang berlaku (sementara, hilang saat reset) & antrian dinilai ulang."""
+    _require_officer(x_api_key, x_user_role)
+    if not body.notes.strip():
+        raise HTTPException(422, "Alasan wajib diisi untuk mengubah ambang aturan")
+    with ctx.lock:
+        agent = ctx.agents["risk_agent"]
+        res = insights.override_learning(db.query("SELECT * FROM officer_decisions"), agent.thresholds())
+        sug = next((x for x in res["suggestions"] if x["rule"] == body.rule), None)
+        if sug is None:
+            raise HTTPException(422, f"Tidak ada usulan aktif untuk aturan {body.rule}")
+        pol = ctx.governance["decision_policy"]
+        pol["risk_thresholds"] = {**(pol.get("risk_thresholds") or {}), sug["threshold_key"]: sug["proposed"]}
+        changed = agent.reassess_queue(f"ambang {body.rule} diubah petugas")
+        ctx.audit("officer_desk", "POLICY_THRESHOLD_CHANGE", {
+            "decision": f"{body.rule}: {sug['current_text']} -> {sug['proposed_text']} (disetujui {body.officer})",
+            "officer": body.officer, "role": OFFICER_ROLE, "rule": body.rule, "from": sug["current"],
+            "to": sug["proposed"], "evidence": sug["evidence"], "notes": body.notes, "requeued": changed},
+            human_required=True)
+        ctx.bus.report_decision({
+            "enterprise": EID, "agent": "customs.officer_desk (HUMAN)", "action": "POLICY_THRESHOLD_CHANGE",
+            "perception": f"Usulan belajar-dari-petugas untuk aturan {body.rule}", "reasoning": [sug["evidence"]],
+            "decision": f"Ambang {body.rule} diubah oleh petugas; {len(changed)} deklarasi dinilai ulang",
+            "alternatives": [], "kpi": {}, "human_required": True, "strategy": ctx.strategy,
+            "sim_time_h": ctx.now(), "conversation_id": None})
+        return {"applied": pol["risk_thresholds"], "requeued": changed, "suggestion": sug}
+
+
+@app.post("/customs/api/policy-learning/reset", tags=["native"])
+def policy_learning_reset(x_api_key: str | None = Header(default=None), x_user_role: str | None = Header(default=None)):
+    _require_officer(x_api_key, x_user_role)
+    with ctx.lock:
+        ctx.governance["decision_policy"].pop("risk_thresholds", None)
+        changed = ctx.agents["risk_agent"].reassess_queue("ambang dikembalikan ke default")
+        ctx.audit("officer_desk", "POLICY_THRESHOLD_RESET",
+                  {"decision": "Ambang aturan dikembalikan ke default", "requeued": changed}, human_required=True)
+        return {"applied": {}, "requeued": changed}
+
+
+@app.get("/customs/api/a2a-feed", tags=["native"])
+def a2a_feed(limit: int = 150, consumer: str = Depends(make_guard(ctx, "review_queue"))):
+    """Pesan A2A yang melibatkan Customs (diambil dari Control Center dengan kunci Customs; governance CC berlaku)."""
+    try:
+        r = requests.get(f"{api_url('control_center')}/a2a/messages", params={"limit": max(1, min(limit, 500))},
+                         headers={"X-API-Key": API_KEYS[EID]}, timeout=10)
+        r.raise_for_status()
+        return {"messages": r.json().get("messages", [])}
+    except Exception as exc:
+        raise HTTPException(502, f"Control Center tidak tersedia ({exc.__class__.__name__})")
+
+
+# ---------------------------------------------------------------- web app petugas (http://127.0.0.1:8005/ui)
+WEB_DIR = Path(__file__).resolve().parent / "web"
+
+
+@app.get("/ui", include_in_schema=False)
+def web_root():
+    return RedirectResponse("/ui/")
+
+
+@app.get("/ui/", include_in_schema=False)
+def web_index():
+    return FileResponse(WEB_DIR / "index.html", headers={"Cache-Control": "no-store"})
+
+
+@app.get("/ui/config.json", include_in_schema=False)
+def web_config():
+    """Kunci demo Customs (sama dengan common/config.py; bukan rahasia) + role tunggal untuk web app."""
+    return {"api_key": API_KEYS[EID], "role": OFFICER_ROLE, "api_base": "", "streamlit": "http://127.0.0.1:8505"}
+
+
+app.mount("/ui/static", StaticFiles(directory=WEB_DIR), name="customs-web")
