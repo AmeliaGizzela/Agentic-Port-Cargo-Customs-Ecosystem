@@ -74,7 +74,7 @@ yang *terinspirasi* spesifikasinya, bukan implementasi penuh.
 | # | Dashboard | PIC | Branch | Dashboard | Server API | Role tunggal (usulan) |
 |---|---|---|---|---|---|---|
 | 1 | 🌐 Control Center | Kak Syakira | `revisi/control-center` | `:8500` `dashboards/app_control_center.py` | `:8000` `control_center/server.py` | Ecosystem Admin |
-| 2 | 🚢 OceanLine | _(isi nama)_ | `revisi/oceanline` | `:8501` `dashboards/app_oceanline.py` | `:8001` `enterprises/oceanline/server.py` | Fleet Operator |
+| 2 | 🚢 OceanLine | Amelia | `revisi/oceanline` | `:8501` `dashboards/app_oceanline.py` | `:8001` `enterprises/oceanline/server.py` | Fleet Operator |
 | 3 | ⚓ SmartPort | Jovi | `revisi/smartport` | `:8502` `dashboards/app_smartport.py` | `:8002` `enterprises/smartport/server.py` | Port Planner |
 | 4 | 🚚 GlobalCargo | Amar | `revisi/globalcargo` | `:8503` `dashboards/app_globalcargo.py` | `:8003` `enterprises/globalcargo/server.py` | Logistics Manager |
 | 5 | 📦 ImportExport | Adit | `revisi/importexport` | `:8504` `dashboards/app_importexport.py` | `:8004` `enterprises/importexport/server.py` | Trade Officer |
@@ -139,22 +139,33 @@ Tugas khusus:
 
 **Catatan revisi:** _(isi)_
 
-#### 2. 🚢 OceanLine — _(isi nama)_
+#### 2. 🚢 OceanLine — Amelia
 
 | | |
 |---|---|
-| Tab dashboard | Ringkasan · Pelacakan Kapal · Prediksi ETA (ML) · Negosiasi Sandar · Manifest · … |
+| Tab dashboard | Ringkasan · Pelacakan Kapal · Prediksi ETA (ML) · Negosiasi Sandar · Manifest · Agen & Pesan · Data Explorer · Audit & Governance |
 | Endpoint yang dipanggil dashboard | `/api/v1/vessels` `/api/v1/etaPredictions` `/api/v1/eta/predict` `/api/v1/model` `/api/v1/manifests` `/api/v1/negotiations` `/api/v1/berthWindows` `/api/v1/ais/live` `/api/v1/shared/kpi` |
 | Endpoint untuk perusahaan lain | `/api/v1/shared/fleetEta` (ETA ke ekosistem), tool MCP `get_manifest` (hanya Customs) |
 | Role sekarang → jadi | Fleet Operator, Commercial Manager, Viewer → **Fleet Operator** |
 
 Tugas khusus:
-- [ ] Merge branch `feature/oceanline-map` (peta street & satelit) ke `revisi/oceanline`. Selesaikan konflik di `dashboards/app_oceanline.py` supaya **layer AIS dan peta street/satelit dua-duanya jalan**.
-- [ ] Tab Pelacakan Kapal: cek peta tetap tampil walau `AISSTREAM_API_KEY` kosong (fitur AIS harus mati dengan rapi, tanpa error).
-- [ ] Tab Prediksi ETA: cek form what-if (`POST /api/v1/eta/predict`) dan tampilan interval P10/P90.
-- [ ] Cek MCP: Customs boleh panggil `get_manifest`, GlobalCargo harus ditolak.
+- [x] Merge branch `feature/oceanline-map` (peta street & satelit) ke `revisi/oceanline`. Selesaikan konflik di `dashboards/app_oceanline.py` supaya **layer AIS dan peta street/satelit dua-duanya jalan**. — Amelia
+- [x] Tab Pelacakan Kapal: cek peta tetap tampil walau `AISSTREAM_API_KEY` kosong (fitur AIS harus mati dengan rapi, tanpa error). — Amelia
+- [x] Tab Prediksi ETA: cek form what-if (`POST /api/v1/eta/predict`) dan tampilan interval P10/P90. — Amelia
+- [x] Cek MCP: Customs boleh panggil `get_manifest`, GlobalCargo harus ditolak. — Amelia
 
-**Catatan revisi:** _(isi)_
+**Catatan revisi (01/12/2026, branch `revisi/oceanline`):**
+- **Merge `feature/oceanline-map`** selesai. Peta Pelacakan Kapal sekarang punya pilihan **Peta jalan / Satelit** (plotly `scatter_map`, butuh `plotly>=5.24`) **dan** layer kapal nyata AIS (toggle). Ada garis sisa rute armada sendiri ke pelabuhan dan label ID kapal. Kalau plotly lama, otomatis jatuh ke peta sederhana (`scatter_geo`) tanpa error.
+- **Satu role:** login OceanLine hanya **Fleet Operator** (diatur di `app_oceanline.py` lewat `ui.META[EID]["roles"]`; baris itu bisa dihapus setelah Tahap 1 mengubah `common/config.py`). Tidak ada file bersama yang diubah.
+- **Dashboard memakai kunci OceanLine sendiri** untuk semua endpoint-nya (sebelumnya memakai `as_eid="control_center"` / `"customs"`). Pemilik selalu boleh membaca datanya sendiri (`ctx.allowed`).
+- **Tab Ringkasan:** waktu ditampilkan dalam WIB, kolom keterlambatan berlabel (✅ sesuai jadwal / ⚠️ / 🔴), grafik delay per kapal, pill waktu simulasi & strategi.
+- **Tab Prediksi ETA:** what-if memakai `st.form` + tombol **Hitung prediksi**; hasil ditampilkan sebagai metric prediksi / P10 / P90 + grafik interval. Prediksi aktif per kapal punya grafik error bar P10–P90.
+- **Tab Negosiasi:** tabel ringkasan semua negosiasi, tabel ronde (aspirasi vs nilai tawaran per opsi), grafik nilai tiap opsi di ronde terakhir (hijau = disepakati, garis merah = aspirasi), tabel jendela sandar dalam WIB.
+- **Tab Manifest:** filter per kapal + tombol **Jalankan uji akses** yang memanggil REST `/api/v1/manifests` dan MCP `get_manifest` sebagai Customs (boleh) dan GlobalCargo (ditolak 403 / error JSON-RPC) langsung dari UI.
+- **Server (`enterprises/oceanline/server.py`):** `GET /api/v1/vessels` menambah field `delayHours`; input `POST /api/v1/eta/predict` divalidasi (nilai di luar rentang → 422, mis. jarak negatif). Tidak ada endpoint yang dihapus/diubah namanya, jadi Control Center, SmartPort, Customs tidak terpengaruh.
+- **AIS (`ais_feed.py`):** Traceback `ConnectionClosedError: keepalive ping timeout` dari thread websockets tidak lagi mengotori `logs/api_oceanline.log` (sudah ditangani loop reconnect).
+- **Hasil tes:** `python -m pytest tests -v` → **17 passed**; S1 collaborative: `ETA_UPDATE → PROPOSE → COUNTER_PROPOSE → CONFIRM`, negosiasi AGREED opsi C, jadwal dermaga v3; semua pesan DELIVERED; log dashboard & API bersih.
+- **Screenshot baru** di `docs/screenshots/`: `10_oceanline_ringkasan`, `11_oceanline_prediksi_eta`, `12_oceanline_peta` (peta jalan + AIS), `13_oceanline_peta_satelit`, `14_oceanline_negosiasi`, `15_oceanline_manifest_governance`, `16_oceanline_agen_pesan`, `17_oceanline_audit_governance`.
 
 #### 3. ⚓ SmartPort — Jovi
 
@@ -359,7 +370,8 @@ _Terakhir dicek: 01/12/2026_
 | Branch | Isi | Status |
 |---|---|---|
 | `main` | Versi utama: first commit → layer kapal nyata (AIS) di OceanLine → perbaikan umpan AIS → file presentasi | Aktif |
-| `feature/oceanline-map` | Peta street & satelit di dashboard OceanLine | **Belum di-merge ke `main`** |
+| `feature/oceanline-map` | Peta street & satelit di dashboard OceanLine | **Sudah di-merge ke `revisi/oceanline`** (01/12/2026), masuk `main` lewat PR OceanLine |
+| `revisi/oceanline` | Revisi dashboard + server OceanLine (lihat 3.4 no. 2) | Siap PR ke `main` |
 
 ⚠️ `feature/oceanline-map` dibuat dari *first commit*, sebelum fitur AIS masuk. Kalau di-merge ke `main` akan ada
 **konflik di `dashboards/app_oceanline.py`** (dua-duanya mengubah peta OceanLine). Perlu diputuskan bareng siapa yang
@@ -378,12 +390,12 @@ merge dan memastikan layer AIS + peta street/satelit tetap jalan dua-duanya.
 
 **Kode**
 - [ ] Revisi per dashboard sesuai bagian 3 (checklist detail ada di 3.3–3.5) — _(semua)_
-- [ ] Putuskan & merge `feature/oceanline-map` ke `main` (selesaikan konflik di `dashboards/app_oceanline.py`) — _(PIC)_
+- [x] Putuskan & merge `feature/oceanline-map` ke `main` (selesaikan konflik di `dashboards/app_oceanline.py`) — Amelia (sudah di `revisi/oceanline`, ikut PR OceanLine)
 - [ ] Jalankan ulang semua test setelah merge — _(PIC)_
 
 **Dokumen & slide**
 - [ ] Jumlah test sekarang **17** (12 unit + 5 integrasi; ada test AIS baru), tapi `LAPORAN.md`, `CATATAN_PRESENTASI.md`, dan slide masih menulis **"16 passed"**. Jalankan ulang test, update angkanya, dan ganti screenshot hasil test — _(PIC)_
-- [ ] Kalau peta street/satelit di-merge, tambahkan screenshot baru OceanLine di `docs/screenshots/` — _(PIC)_
+- [x] Kalau peta street/satelit di-merge, tambahkan screenshot baru OceanLine di `docs/screenshots/` — Amelia
 - [ ] Cek ulang slide sesuai angka terbaru di `results/evaluation_summary.md` — _(PIC)_
 
 **Persiapan presentasi** (detail di `CATATAN_PRESENTASI.md` bagian 2)
@@ -430,3 +442,4 @@ merge dan memastikan layer AIS + peta street/satelit tetap jalan dua-duanya.
 |---|---|---|
 | 01/12/2026 | _(isi)_ | Draft awal catatan projek dibuat |
 | 01/12/2026 | _(isi)_ | Tambah pembagian revisi per dashboard (bagian 3.1–3.6) |
+| 01/12/2026 | Amelia | Revisi OceanLine selesai (3.4 no. 2): merge peta street/satelit + AIS, satu role, catatan revisi & screenshot baru |

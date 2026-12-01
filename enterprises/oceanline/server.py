@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 
 from fastapi import Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from common import timeutil as tu
 from common.agent_base import EnterpriseContext
@@ -52,6 +52,7 @@ def _vessel_view(v: dict) -> dict:
     lat, lon = position_now(v, eta, ctx.now())
     out = dict(v)
     out["currentEtaUtc"] = tu.to_utc_z(eta)
+    out["delayHours"] = round(eta - tu.from_utc_z(v["voyage"]["scheduledEtaUtc"]), 2)
     out["livePosition"] = {"lat": lat, "lon": lon, "simTimeUtc": tu.to_utc_z(ctx.now())}
     bw = store.get("berthWindows", v["vesselId"])
     out["berthWindow"] = bw
@@ -85,13 +86,14 @@ def eta_predictions(consumer: str = Depends(make_guard(ctx, "eta_predictions")))
 
 
 class EtaWhatIf(BaseModel):
-    distanceNm: float = 126
-    plannedSpeedKn: float = 18
-    windKn: float = 35
-    waveM: float = 3.8
-    currentKn: float = -0.8
-    congestionIdx: float = 0.3
-    vesselTeu: int = 6500
+    """Input what-if prediksi ETA. Batas nilai mengikuti rentang data latih; di luar itu -> 422."""
+    distanceNm: float = Field(126, ge=0, le=2000)
+    plannedSpeedKn: float = Field(18, gt=0, le=30)
+    windKn: float = Field(35, ge=0, le=100)
+    waveM: float = Field(3.8, ge=0, le=12)
+    currentKn: float = Field(-0.8, ge=-5, le=5)
+    congestionIdx: float = Field(0.3, ge=0, le=1)
+    vesselTeu: int = Field(6500, ge=500, le=25000)
 
 
 @app.post("/api/v1/eta/predict", tags=["native"])
