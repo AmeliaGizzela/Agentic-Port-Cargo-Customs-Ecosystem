@@ -246,6 +246,10 @@ if not cfg and api("GET", "/health", quiet=True) is None:  # satu pesan jelas, b
            "halaman ini.")
     st.stop()
 
+st.link_button("✨ Buka dashboard web petugas (baru)", f"{api_url(EID)}/ui/", type="primary",
+               help="Versi web app dengan cek silang dokumen, tenggat kapal, counterfactual, dan belajar dari petugas. "
+                    "Memakai API & agen yang sama.")
+
 tabs = st.tabs(["✋ Antrian Petugas", "🗂️ Riwayat Keputusan", "📋 Deklarasi", "🧠 Model Risiko", "📜 Aturan Kebijakan",
                 "🤖 Agen & Pesan", "🔎 Data Explorer", "🔒 Audit & Governance"])
 
