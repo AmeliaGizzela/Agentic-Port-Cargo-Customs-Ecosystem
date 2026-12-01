@@ -502,10 +502,13 @@ async function pageData() {
 }
 
 /* ------------------------------------------------------------------ koneksi Control Center */
+// Di dalam iframe Streamlit (cadangan untuk Streamlit lama) navigasi tab utama diblokir sandbox -> buka tab baru.
+const EMBEDDED = (() => { try { return window.top !== window.self; } catch (e) { return true; } })();
+const LINK_TARGET = EMBEDDED ? "_blank" : "_self";
 const RUN_ST = { RUNNING: ["var(--blue)", "berjalan"], DONE: ["var(--green)", "selesai"], ERROR: ["var(--red)", "gagal"] };
 async function ecoBar() {
   const cc = (S.cfg.ecosystem || []).find((x) => x.id === "control_center");
-  const go = cc ? `<a class="go" href="${esc(cc.url)}" target="_top">← Kembali ke Control Center</a>` : "";
+  const go = cc ? `<a class="go" href="${esc(cc.url)}" target="${LINK_TARGET}" rel="noopener">← Kembali ke Control Center</a>` : "";
   let html;
   try {
     const e = await api("GET", "/customs/api/ecosystem-status");
@@ -520,7 +523,7 @@ async function ecoBar() {
 }
 function ecoLinks() {
   const l = S.cfg.ecosystem || [];
-  $("#eco-links").innerHTML = `<div class="grp">Perusahaan lain</div>` + l.map((x) => `<a class="${x.id === "control_center" ? "cc" : ""}" href="${esc(x.url)}" target="_top">${esc(x.name)}<span class="ext">↗</span></a>`).join("");
+  $("#eco-links").innerHTML = `<div class="grp">Perusahaan lain</div>` + l.map((x) => `<a class="${x.id === "control_center" ? "cc" : ""}" href="${esc(x.url)}" target="${LINK_TARGET}" rel="noopener">${esc(x.name)}<span class="ext">↗</span></a>`).join("");
 }
 
 /* ------------------------------------------------------------------ router */

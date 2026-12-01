@@ -1,10 +1,14 @@
 """Dashboard Customs Authority (port 8505) - satu tampilan: web app Meja Petugas Bea Cukai.
 
-Control Center (dan dashboard lain) menautkan Customs ke port 8505. Halaman ini langsung menampilkan web app petugas
-(http://127.0.0.1:8005/ui/, disajikan server Customs) memenuhi layar, jadi tidak ada dua tampilan Customs yang berbeda.
+Control Center (dan dashboard lain) menautkan Customs ke port 8505. Halaman ini langsung membuka web app petugas
+(http://127.0.0.1:8005/ui/, disajikan server Customs), jadi tidak ada dua tampilan Customs yang berbeda. Streamlit yang
+mendukung `st.html(..., unsafe_allow_javascript=True)` diarahkan langsung ke web app (tautan "Kembali ke Control Center"
+berfungsi normal); versi lama memakai iframe penuh layar sebagai cadangan.
 Web app memakai API & agen yang sama: AI hanya merekomendasikan jalur, keputusan Setujui / Tahan / Tolak tetap oleh
 role tunggal Customs Officer, dan semuanya tercatat di audit hash-chain.
 """
+import inspect
+import json
 import sys
 from pathlib import Path
 
@@ -50,4 +54,10 @@ if not server_up():  # satu pesan yang jelas, bukan iframe kosong
                 unsafe_allow_html=True)
     st.stop()
 
-components.iframe(WEB, height=900, scrolling=True)
+if "unsafe_allow_javascript" in inspect.signature(st.html).parameters:
+    # replace(): tombol Back browser kembali ke Control Center, bukan memutar ke halaman ini lagi
+    st.html(f"<script>window.location.replace({json.dumps(WEB)});</script>"
+            f"<p style='font:16px system-ui'>Membuka Meja Petugas Bea Cukai… "
+            f"<a href='{WEB}'>klik di sini bila tidak terbuka otomatis</a>.</p>", unsafe_allow_javascript=True)
+else:
+    components.iframe(WEB, height=900, scrolling=True)
