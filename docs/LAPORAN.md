@@ -244,6 +244,8 @@ $$\text{s.t.}\quad \sum_{b,t} x_{vbt}=1\ \ \forall v;\qquad \sum_{v}\sum_{t'\,:\
 * **Penjelasan per deklarasi** di antrian petugas: skor anomali + persentil, aturan P1–P9 yang terpicu, nilai sebagai % harga referensi, dan satu kalimat alasan jalur. Waktu tunggu tiap deklarasi dibandingkan target jalur (HIJAU 0,5 j · KUNING 3 j · MERAH 8 j).
 * **Cek keputusan:** Tahan/Tolak wajib alasan; Setujui jalur MERAH wajib catatan + konfirmasi tambahan (HTTP 422 bila tidak). Setiap keputusan masuk audit hash-chain bersama rekomendasi AI saat itu (*mengikuti* / *override* AI).
 * **Permintaan dokumen (A2A):** bila dokumen kurang (lartas tanpa izin, konsistensi < 0,90), `verification_agent` mengirim `REQUEST document_request` ke ImportExport tanpa skor risiko. Hanya saat petugas manusia bertugas (auto_officer OFF), sehingga 27 run evaluasi tidak berubah.
+* **Agentik lintas perusahaan (read-only, rekomendasi saja):** (A) `verification_agent` mencocokkan deklarasi dengan dokumen asli hasil NLP ImportExport dan manifest OceanLine per field; (B) analisis *counterfactual* menjelaskan perubahan minimal yang mengubah jalur dan mengirim langkah perbaikan ke ImportExport; (E) tenggat keputusan dihitung dari ETA kapal OceanLine; (F) sistem mempelajari koreksi petugas dan mengusulkan ambang aturan baru yang hanya berlaku setelah disetujui Customs Officer (diaudit, kembali ke default saat reset).
+* **Web app petugas** (`:8005/ui`) memakai API yang sama dengan dashboard Streamlit; semua keputusan tetap lewat endpoint petugas.
 
 ### 4.6 Negosiasi & reasoning lintas perusahaan
 1. **Berth negotiation (SmartPort ↔ OceanLine) — alternating offers dengan konsesi berbasis waktu.**
