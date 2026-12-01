@@ -7,7 +7,6 @@ Tampilan memakai komponen HTML + CSS sendiri (kartu kapal, status, tahap perjala
 Semua panggilan ke API OceanLine memakai kunci OceanLine sendiri (pemilik selalu boleh membaca datanya sendiri).
 Kunci perusahaan lain hanya dipakai di tab Untuk Teknisi > Manifest untuk mendemonstrasikan kebijakan akses.
 """
-import html
 import sys
 from pathlib import Path
 
@@ -28,7 +27,7 @@ ROLE = "Fleet Operator"
 PORT = {"lat": -6.10, "lon": 106.88, "name": "Pelabuhan Nusa Raya"}
 COLOR = {"Kapal OceanLine": "#2F80ED", "Kapal perusahaan lain": "#F2994A", "Pelabuhan": "#EB5757",
          "Kapal sungguhan (AIS)": "#9AA5B1"}
-STATUS_COLOR = {"ok": "#22A06B", "warn": "#E8A33D", "bad": "#E5484D"}
+STATUS_COLOR = {"ok": "#1f9d63", "warn": "#e8a33d", "bad": "#e5484d"}   # = ui_common.STRIPE green/yellow/red
 KN_TO_KMH = 1.852
 
 ISTILAH = {
@@ -46,143 +45,70 @@ FITUR = {"distanceNm": "Jarak ke pelabuhan", "plannedSpeedKn": "Kecepatan rencan
          "vesselTeu": "Ukuran kapal"}
 TAHAP = ["Berlayar", "Menunggu dermaga", "Sandar & bongkar", "Selesai"]
 
+# Gaya dasar (warna, kartu, header, sidebar, tab) dari design system bersama di ui_common (docs/STANDAR_UI.md).
+# Di sini hanya elemen khas OceanLine: rentang prediksi, chat negosiasi, kartu opsi jadwal, kotak keputusan.
 CSS = """
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
-html, body, .stApp, .stMarkdown, button, input, textarea, select {font-family:'Inter',system-ui,sans-serif !important;}
-.block-container {max-width:1280px; padding-top:1.4rem; padding-bottom:4rem;}
-[data-testid="stAppDeployButton"] {display:none;}
-.stTabs [data-baseweb="tab-list"] {gap:4px; border-bottom:1px solid rgba(127,127,127,.18);}
-.stTabs [data-baseweb="tab"] {padding:10px 18px; border-radius:10px 10px 0 0;}
-.stTabs [data-baseweb="tab"] p {font-size:15px; font-weight:600;}
-.stTabs [aria-selected="true"] {background:rgba(47,128,237,.12);}
-.ol-hero {background:linear-gradient(120deg,#0B2E59 0%,#0B5394 55%,#1C7ED6 100%); color:#fff; border-radius:18px;
-  padding:26px 30px; display:flex; justify-content:space-between; align-items:flex-end; gap:20px; flex-wrap:wrap;
-  margin-bottom:6px; box-shadow:0 10px 30px rgba(11,46,89,.25);}
-.ol-hero .eyebrow {font-size:12px; letter-spacing:.12em; text-transform:uppercase; opacity:.75; font-weight:600;}
-.ol-hero h1 {color:#fff; font-size:30px; font-weight:800; margin:4px 0 6px; padding:0; line-height:1.15;}
-.ol-hero p {margin:0; opacity:.85; font-size:15px; max-width:620px;}
-.ol-chips {display:flex; gap:8px; flex-wrap:wrap;}
-.ol-chip {background:rgba(255,255,255,.14); border:1px solid rgba(255,255,255,.25); border-radius:999px;
-  padding:6px 12px; font-size:13px; font-weight:500; white-space:nowrap;}
-.ol-hint {border-left:3px solid #2F80ED; background:rgba(47,128,237,.07); border-radius:0 10px 10px 0;
-  padding:10px 14px; margin:4px 0 18px; font-size:14px; line-height:1.55;}
-.ol-hint .muted {opacity:.7; font-size:13px;}
-.ol-banner {display:flex; gap:14px; align-items:center; border-radius:14px; padding:14px 18px; margin:0 0 16px;
-  border:1px solid; }
-.ol-banner .ic {width:38px; height:38px; border-radius:50%; display:flex; align-items:center; justify-content:center;
-  font-size:18px; font-weight:800; color:#fff; flex:none;}
-.ol-banner b {font-size:16px;} .ol-banner span {opacity:.8; font-size:14px;}
-.ol-banner.ok {background:rgba(34,160,107,.10); border-color:rgba(34,160,107,.35);} .ol-banner.ok .ic {background:#22A06B;}
-.ol-banner.warn {background:rgba(232,163,61,.10); border-color:rgba(232,163,61,.4);} .ol-banner.warn .ic {background:#E8A33D;}
-.ol-banner.bad {background:rgba(229,72,77,.10); border-color:rgba(229,72,77,.4);} .ol-banner.bad .ic {background:#E5484D;}
-.ol-kpis {display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px; margin-bottom:22px;}
-.ol-kpi {background:rgba(127,127,127,.06); border:1px solid rgba(127,127,127,.16); border-radius:14px; padding:14px 16px;}
-.ol-kpi .lbl {font-size:13px; opacity:.7; font-weight:500;}
-.ol-kpi .val {font-size:28px; font-weight:800; margin-top:2px; line-height:1.2;}
-.ol-kpi .sub {font-size:12px; opacity:.6; margin-top:2px;}
-.ol-kpi.bad .val {color:#E5484D;}
-.ol-section {font-size:18px; font-weight:700; margin:6px 0 10px;}
-.ol-cards {display:grid; grid-template-columns:repeat(auto-fill,minmax(225px,1fr)); gap:14px; margin-bottom:16px;}
-.ol-card {background:rgba(127,127,127,.06); border:1px solid rgba(127,127,127,.16); border-radius:16px;
-  padding:16px 18px 14px; position:relative; overflow:hidden;}
-.ol-card:before {content:""; position:absolute; left:0; top:0; right:0; height:4px; background:var(--accent);}
-.ol-card .top {display:flex; justify-content:space-between; align-items:center; gap:8px;}
-.ol-card .vid {font-size:12px; font-weight:700; opacity:.6; letter-spacing:.05em;}
-.ol-card .name {font-size:18px; font-weight:700; margin:4px 0 12px; line-height:1.25;}
-.ol-badge {display:inline-block; border-radius:999px; padding:3px 10px; font-size:12px; font-weight:700;
-  color:var(--accent); background:color-mix(in srgb, var(--accent) 15%, transparent); white-space:nowrap;}
-.ol-row {display:flex; justify-content:space-between; gap:10px; padding:7px 0; border-top:1px solid rgba(127,127,127,.12);
-  font-size:14px;}
-.ol-row .k {opacity:.65;} .ol-row .v {font-weight:600; text-align:right;}
-.ol-row .v small {display:block; font-weight:400; opacity:.6; font-size:12px;}
-.ol-steps {display:flex; margin-top:12px;}
-.ol-step {flex:1; text-align:center; font-size:11px; position:relative; opacity:.5;}
-.ol-step .dot {width:12px; height:12px; border-radius:50%; background:rgba(127,127,127,.4); margin:0 auto 5px;
-  position:relative; z-index:1;}
-.ol-step:not(:first-child):before {content:""; position:absolute; top:5px; right:50%; width:100%; height:2px;
-  background:rgba(127,127,127,.3);}
-.ol-step.done, .ol-step.now {opacity:1;}
-.ol-step.done .dot, .ol-step.done:before {background:#2F80ED !important;}
-.ol-step.now .dot {background:#2F80ED; box-shadow:0 0 0 4px rgba(47,128,237,.25);}
-.ol-step.now:not(:first-child):before {background:#2F80ED;}
-.ol-step.now {font-weight:700;}
-.ol-pred {background:rgba(127,127,127,.06); border:1px solid rgba(127,127,127,.16); border-radius:16px;
-  padding:16px 20px; margin-bottom:12px; display:grid; grid-template-columns:170px 190px 1fr; gap:20px; align-items:center;}
+.ol-pred {border:1px solid var(--ds-line); border-radius:var(--ds-r); background:#fff; position:relative; overflow:hidden;
+  padding:16px 22px 16px 28px; margin-bottom:12px; display:grid; grid-template-columns:170px 190px 1fr; gap:20px; align-items:center;}
+.ol-pred:before {content:""; position:absolute; left:0; top:0; bottom:0; width:6px; background:var(--accent);}
 @media (max-width:900px) {.ol-pred {grid-template-columns:1fr;}}
-.ol-pred .name {font-size:17px; font-weight:700; margin-bottom:6px;}
-.ol-pred .time {font-size:30px; font-weight:800; line-height:1;}
-.ol-pred .time small {display:block; font-size:12px; font-weight:500; opacity:.6; margin-top:6px;}
-.ol-range {position:relative; height:10px; background:rgba(127,127,127,.15); border-radius:999px; margin:8px 0 6px;}
-.ol-range .ontime {position:absolute; left:0; top:0; bottom:0; background:rgba(34,160,107,.25); border-radius:999px 0 0 999px;}
-.ol-range .band {position:absolute; top:0; bottom:0; background:color-mix(in srgb, var(--accent) 45%, transparent);
-  border-radius:999px;}
+.ol-pred .name {font-size:17px; font-weight:600; margin-bottom:6px;}
+.ol-pred .time {font-size:30px; font-weight:700; line-height:1;}
+.ol-pred .time small {display:block; font-size:12.5px; font-weight:400; color:var(--ds-muted); margin-top:6px;}
+.ol-range {position:relative; height:10px; background:#e3e5e8; border-radius:999px; margin:8px 0 6px;}
+.ol-range .ontime {position:absolute; left:0; top:0; bottom:0; background:#cfeedd; border-radius:999px 0 0 999px;}
+.ol-range .band {position:absolute; top:0; bottom:0; background:color-mix(in srgb, var(--accent) 45%, transparent); border-radius:999px;}
 .ol-range .mark {position:absolute; top:-4px; width:18px; height:18px; margin-left:-9px; border-radius:50%;
   background:var(--accent); border:3px solid #fff; box-shadow:0 1px 4px rgba(0,0,0,.3);}
-.ol-range-lbl {display:flex; justify-content:space-between; font-size:12px; opacity:.7;}
-.ol-why {font-size:13px; margin-top:8px; opacity:.85;}
+.ol-range-lbl {display:flex; justify-content:space-between; font-size:12.5px; color:var(--ds-muted);}
+.ol-why {font-size:14px; margin-top:8px; color:#4b5058;}
 .ol-chat {display:flex; flex-direction:column; gap:10px; margin:6px 0 12px;}
 .ol-msg {display:flex; gap:10px; align-items:flex-end; max-width:86%;}
-.ol-msg .av {width:34px; height:34px; border-radius:50%; display:flex; align-items:center; justify-content:center;
-  font-size:16px; flex:none; background:rgba(127,127,127,.18);}
-.ol-msg .bub {border-radius:16px; padding:10px 14px; font-size:14px; line-height:1.5;
-  background:rgba(127,127,127,.10); border:1px solid rgba(127,127,127,.15);}
-.ol-msg .who {font-size:12px; font-weight:700; opacity:.7; margin-bottom:2px;}
+.ol-msg .av {width:34px; height:34px; border-radius:50%; display:grid; place-items:center; font-size:16px; flex:none; background:#eceef0;}
+.ol-msg .bub {border-radius:14px; padding:10px 14px; font-size:14.5px; line-height:1.5; background:var(--ds-soft); border:1px solid var(--ds-line);}
+.ol-msg .who {font-size:12.5px; font-weight:700; color:var(--ds-muted); margin-bottom:2px;}
 .ol-msg.right {align-self:flex-end; flex-direction:row-reverse;}
-.ol-msg.right .bub {background:rgba(47,128,237,.14); border-color:rgba(47,128,237,.3);}
-.ol-msg.right .av {background:rgba(47,128,237,.25);}
-.ol-msg.mid {align-self:center;}
-.ol-msg.mid .bub {background:rgba(155,81,224,.12); border-color:rgba(155,81,224,.3);}
-.ol-deal {display:inline-flex; gap:8px; align-items:center; background:rgba(34,160,107,.12); color:#22A06B;
-  border:1px solid rgba(34,160,107,.35); border-radius:999px; padding:6px 14px; font-weight:700; font-size:14px;
-  align-self:center;}
-.ol-neg-head {display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:4px;}
-.ol-neg-head b {font-size:16px;} .ol-neg-head span {font-size:13px; opacity:.7;}
-.ol-berths {display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:12px; margin-bottom:22px;}
-.ol-berth {border:1px solid rgba(127,127,127,.16); background:rgba(127,127,127,.06); border-radius:14px; padding:12px 16px;}
-.ol-berth .b {font-size:12px; font-weight:700; opacity:.6; letter-spacing:.05em;}
-.ol-berth .t {font-size:20px; font-weight:800; margin:2px 0;}
-.ol-berth .s {font-size:13px; opacity:.75;}
-.ol-empty {border:1px dashed rgba(127,127,127,.35); border-radius:14px; padding:18px 20px; font-size:14px; line-height:1.7;}
-.ol-empty b.t {font-size:15px;}
-.ol-explain {font-size:14px; line-height:1.6;} .ol-explain ul, .ol-explain ol {margin:4px 0 10px 20px;}
-.ol-explain .muted {opacity:.65; font-size:12px;}
-.ol-opt-note {font-size:13px; margin:6px 0 2px; opacity:.85;}
-.ol-cost {margin:8px 0 6px;} .ol-cost span {display:block; font-size:12px; opacity:.65;}
-.ol-cost b {display:block; font-size:24px; font-weight:800; color:var(--accent);}
-.ol-vrow {border-top:1px solid rgba(127,127,127,.12); padding:8px 0;}
-.ol-vrow .vn {font-size:13px; font-weight:700;} .ol-vrow .vt {font-size:13px; opacity:.75; margin:1px 0 4px;}
-.ol-chip2 {display:inline-block; font-size:11px; font-weight:700; border-radius:999px; padding:2px 8px; margin:0 4px 2px 0;}
-.ol-chip2.ok {background:rgba(34,160,107,.15); color:#22A06B;} .ol-chip2.warn {background:rgba(232,163,61,.18); color:#E8A33D;}
-.ol-chip2.bad {background:rgba(229,72,77,.15); color:#E5484D;}
-.ol-inbox {border:1px solid rgba(47,128,237,.45); background:rgba(47,128,237,.08); border-radius:16px; padding:16px 20px;
-  margin:14px 0 14px; font-size:14px; line-height:1.6;}
-.ol-inbox-head {font-size:17px; font-weight:800; margin-bottom:4px;}
-.ol-ai {border-left:3px solid #9B51E0; background:rgba(155,81,224,.08); border-radius:0 10px 10px 0; padding:10px 14px;
-  margin:0 0 12px; font-size:14px;}
+.ol-msg.right .bub {background:#e8effd; border-color:#c9d8fb;} .ol-msg.right .av {background:#d6e3fc;}
+.ol-msg.mid {align-self:center;} .ol-msg.mid .bub {background:#f1ebfd; border-color:#ddd5fb;}
+.ol-deal {display:inline-flex; gap:8px; align-items:center; background:#e7f6ee; color:#1f9d63; border:1px solid #bfe6d1;
+  border-radius:999px; padding:6px 14px; font-weight:700; font-size:14px; align-self:center;}
+.ol-neg-head {display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:2px;}
+.ol-neg-head b {font-size:17px;} .ol-neg-head span {font-size:13.5px; color:var(--ds-muted);}
+.ol-cards {display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:14px; margin-bottom:14px;}
+.ol-card {border:1px solid var(--ds-line); border-radius:var(--ds-r); background:#fff; padding:16px 18px 12px 24px;
+  position:relative; overflow:hidden;}
+.ol-card:before {content:""; position:absolute; left:0; top:0; bottom:0; width:6px; background:var(--accent);}
+.ol-card .top {display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;}
+.ol-card .name {font-size:17px; font-weight:600;}
+.ol-opt-note {font-size:13.5px; margin:6px 0 2px; color:#4b5058;}
+.ol-cost {margin:8px 0 6px;} .ol-cost span {display:block; font-size:13px; color:var(--ds-muted);}
+.ol-cost b {display:block; font-size:24px; font-weight:700; color:var(--accent);}
+.ol-vrow {border-top:1px solid var(--ds-line); padding:8px 0;}
+.ol-vrow .vn {font-size:14px; font-weight:600;} .ol-vrow .vt {font-size:13.5px; color:var(--ds-muted); margin:1px 0 4px;}
+.ol-inbox {border:1px solid #c9d8fb; background:#f5f8ff; border-radius:var(--ds-r); padding:16px 20px; margin:6px 0 14px;
+  font-size:15px; line-height:1.6;}
+.ol-inbox-head {font-size:17px; font-weight:700; margin-bottom:4px;}
+.ol-berths {display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:12px; margin-bottom:8px;}
+.ol-berth {border:1px solid var(--ds-line); background:#fff; border-radius:12px; padding:12px 16px;}
+.ol-berth .b {font-size:12.5px; font-weight:700; color:var(--ds-muted); letter-spacing:.04em;}
+.ol-berth .t {font-size:21px; font-weight:700; margin:2px 0;} .ol-berth .s {font-size:13.5px; color:var(--ds-muted);}
+.ol-explain {font-size:15px; line-height:1.6;} .ol-explain ul, .ol-explain ol {margin:4px 0 10px 20px;}
+.ol-explain .muted {color:var(--ds-muted); font-size:13px;}
 </style>
 """
 
-# Satu role per dashboard (CATATAN_PROJEK 3.1). Baris ini bisa dihapus setelah common/config.py diubah (Tahap 1).
-ui.META[EID]["roles"] = [ROLE]
 ui.setup(EID)
 st.markdown(CSS, unsafe_allow_html=True)
 user = ui.login(EID)
 if not user:
-    st.markdown("<div class='ol-hero'><div><div class='eyebrow'>OceanLine Shipping</div>"
-                "<h1>Dashboard armada kapal</h1><p>Masuk lewat panel kiri untuk mulai. "
-                "Ini login simulasi, cukup klik <b>Masuk</b>.</p></div></div>", unsafe_allow_html=True)
+    ui.page_header(EID, "Dashboard armada kapal",
+                   "Masuk lewat panel kiri untuk mulai. Ini login simulasi, cukup klik <b>Masuk</b>.")
     st.stop()
 refresh = ui.auto_refresh_toggle("rf_ol")
 
-
 # ----------------------------------------------------------------------------- util
-def esc(x) -> str:
-    return html.escape(str(x)) if x is not None else "-"
-
-
-def md(s: str) -> None:
-    st.markdown(s, unsafe_allow_html=True)
+esc, md = ui.esc, ui.md
 
 
 def wib(utc_z: str | None) -> str:
@@ -262,33 +188,11 @@ def alasan_telat(weather: dict | None, features: dict | None) -> str:
 
 
 # ----------------------------------------------------------------------------- komponen
-def hint(tujuan: str, cara_baca: str) -> None:
-    md(f"<div class='ol-hint'>{tujuan}<br><span class='muted'><b>Cara baca:</b> {cara_baca}</span></div>")
-
-
-def banner(level: str, judul: str, detail: str = "") -> None:
-    ic = {"ok": "✓", "warn": "!", "bad": "!"}[level]
-    md(f"<div class='ol-banner {level}'><div class='ic'>{ic}</div><div><b>{judul}</b>"
-       f"{'<br><span>' + detail + '</span>' if detail else ''}</div></div>")
-
-
-def kpis(items: list[tuple]) -> None:
-    """items = [(label, nilai, keterangan, tooltip, level)]"""
-    cells = "".join(f"<div class='ol-kpi {lvl}' title='{esc(tip)}'><div class='lbl'>{esc(lbl)}</div>"
-                    f"<div class='val'>{esc(val)}</div><div class='sub'>{esc(sub)}</div></div>"
-                    for lbl, val, sub, tip, lvl in items)
-    md(f"<div class='ol-kpis'>{cells}</div>")
-
-
-def steps(idx: int) -> str:
-    out = []
-    for i, t in enumerate(TAHAP):
-        cls = "done" if i < idx else ("now" if i == idx else "")
-        out.append(f"<div class='ol-step {cls}'><div class='dot'></div>{t}</div>")
-    return f"<div class='ol-steps'>{''.join(out)}</div>"
+hint, banner, kpis = ui.hint, ui.banner, ui.kpis   # komponen bersama (docs/STANDAR_UI.md)
 
 
 def card_kapal(v: dict, now_h: float | None) -> str:
+    """Kartu baris kapal: pola yang sama dengan antrian petugas Customs."""
     teks, lvl = status_telat(v.get("delayHours"))
     bw = v.get("berthWindow") or {}
     dermaga = (f"Dermaga {esc(bw['berthId'])}<small>{jam(bw.get('startUtc'))} – {jam(bw.get('endUtc'))} WIB</small>"
@@ -296,21 +200,20 @@ def card_kapal(v: dict, now_h: float | None) -> str:
     sched = jam(v["voyage"]["scheduledEtaUtc"])
     tiba = wib(v.get("currentEtaUtc"))
     tiba_sub = f"<small>jadwal awal {sched} WIB</small>" if lvl != "ok" else ""
-    return (f"<div class='ol-card' style='--accent:{STATUS_COLOR[lvl]}'>"
-            f"<div class='top'><span class='vid'>{esc(v['vesselId'])}</span><span class='ol-badge'>{teks}</span></div>"
-            f"<div class='name'>{esc(v['name'])}</div>"
-            f"<div class='ol-row'><span class='k'>Perkiraan tiba</span><span class='v'>{tiba}{tiba_sub}</span></div>"
-            f"<div class='ol-row'><span class='k'>Sandar</span><span class='v'>{dermaga}</span></div>"
-            f"<div class='ol-row'><span class='k'>Muatan impor</span>"
-            f"<span class='v'>{v['cargo']['importContainers']} kontainer</span></div>"
-            f"{steps(tahap_kapal(v, now_h))}</div>")
+    idx = tahap_kapal(v, now_h)
+    prog = ui.progress(f"Tahap: <b>{TAHAP[idx]}</b>", f"{idx + 1} dari {len(TAHAP)}", (idx + 1) / len(TAHAP) * 100, "blue")
+    return ui.row_card(f"{esc(v['vesselId'])} — {esc(v['name'])}",
+                       [("Perkiraan tiba", f"{tiba}{tiba_sub}", True), ("Sandar", dermaga),
+                        ("Muatan impor", f"{v['cargo']['importContainers']} kontainer"),
+                        ("Status", f"{ui.dot(lvl)}{teks}")],
+                       t=lvl, badge_html=ui.badge(teks.upper() if lvl == "ok" else "TERLAMBAT", lvl), right_html=prog)
 
 
 def kosong(apa: str, skenario: str = "S1 – Cuaca buruk") -> None:
-    md(f"<div class='ol-empty'><b class='t'>{apa}</b><br>Data muncul setelah ada kejadian di simulasi:<br>"
-       f"1. Buka <a href='{dash_url('control_center')}' target='_blank'>Control Center</a> lalu masuk.<br>"
-       f"2. Pilih tab <b>Skenario &amp; Lingkungan</b>, pilih skenario <b>{skenario}</b>.<br>"
-       f"3. Klik <b>Reset &amp; jalankan skenario</b>, lalu kembali ke halaman ini.</div>")
+    ui.empty(f"<b>{apa}</b><br>Data muncul setelah ada kejadian di simulasi:<br>"
+             f"1. Buka <a href='{dash_url('control_center')}' target='_blank'>Control Center</a> lalu masuk.<br>"
+             f"2. Pilih tab <b>Skenario &amp; Lingkungan</b>, pilih skenario <b>{skenario}</b>.<br>"
+             f"3. Klik <b>Reset &amp; jalankan skenario</b>, lalu kembali ke halaman ini.")
 
 
 def plot_style(fig: go.Figure, height: int) -> go.Figure:
@@ -336,12 +239,13 @@ def call(target_eid: str, as_eid: str, method: str = "GET", path: str = "", body
 
 # ----------------------------------------------------------------------------- header
 cfg = ui.get(EID, "/admin/config", quiet=True) or {}
-md(f"<div class='ol-hero'><div><div class='eyebrow'>OceanLine Shipping · Dashboard armada</div>"
-   f"<h1>Pantau kapal, jam tiba, dan jadwal sandar</h1>"
-   f"<p>AI memperkirakan keterlambatan kapal dan menawar jadwal dermaga dengan pelabuhan secara otomatis.</p></div>"
-   f"<div class='ol-chips'><span class='ol-chip'>🕒 Waktu simulasi {ui.clock(cfg.get('sim_time_h'))} WIB</span>"
-   f"<span class='ol-chip'>🤝 Mode: {STRATEGI.get(cfg.get('strategy'), cfg.get('strategy', '-'))}</span>"
-   f"<span class='ol-chip'>👤 {esc(user['role'])}</span></div></div>")
+ui.page_header(EID, "Pantau kapal, jam tiba, dan jadwal sandar",
+               "AI memperkirakan keterlambatan kapal dan menawar jadwal dermaga dengan pelabuhan; "
+               "keputusan bisa diambil alih karyawan OceanLine.",
+               page="Dashboard armada",
+               chips=[f"🕒 Waktu simulasi {ui.clock(cfg.get('sim_time_h'))} WIB",
+                      f"🤝 Mode: {STRATEGI.get(cfg.get('strategy'), cfg.get('strategy', '-'))}",
+                      f"👤 {esc(user['role'])}"])
 
 tabs = st.tabs(["Hari Ini", "Di Mana Kapalnya?", "Kapan Tiba?", "Jadwal Sandar", "Untuk Teknisi"])
 
@@ -351,9 +255,9 @@ tabs = st.tabs(["Hari Ini", "Di Mana Kapalnya?", "Kapan Tiba?", "Jadwal Sandar",
 def hari_ini():
     hint("Kondisi semua kapal OceanLine hari ini dalam sekali lihat: ada yang telat atau tidak, kapan tiba, "
          "dan di dermaga mana kapal akan sandar.",
-         "warna garis di atas kartu: <b style='color:#22A06B'>hijau</b> tepat waktu · "
-         "<b style='color:#E8A33D'>kuning</b> telat kurang dari 2 jam · <b style='color:#E5484D'>merah</b> telat 2 jam "
-         "atau lebih. Titik biru di bawah kartu = posisi kapal dalam perjalanannya.")
+         "garis warna di kiri kartu: <b style='color:#1f9d63'>hijau</b> tepat waktu · "
+         "<b style='color:#b7791f'>kuning</b> telat kurang dari 2 jam · <b style='color:#e5484d'>merah</b> telat 2 jam "
+         "atau lebih. Bilah biru = tahap perjalanan kapal (berlayar → menunggu dermaga → sandar → selesai).")
     k = ui.get(EID, "/api/v1/shared/kpi")
     v = ui.get(EID, "/api/v1/vessels")
     if not k or not v:
@@ -365,25 +269,38 @@ def hari_ini():
     others = [x for x in v["vessels"] if not x["ownFleet"]]
     late = [x for x in own if status_telat(x.get("delayHours"))[1] != "ok"]
 
+    ui.summary_cards([
+        ("Kapal dipantau", f"{lk['vesselsTracked']} Kapal", "blue", "≡", "armada OceanLine"),
+        ("Kapal terlambat", f"{lk['vesselsDelayed']} Kapal", "orange" if lk["vesselsDelayed"] else "green",
+         "!" if lk["vesselsDelayed"] else "✓", "telat 30 menit atau lebih"),
+        ("Biaya akibat menunggu", rp(lk["waitingCostJt"]), "red" if lk["waitingCostJt"] else "green", "Rp",
+         "bahan bakar & sewa kapal selama menunggu dermaga")])
+
+    waiting = sum(1 for g in (ui.get(EID, "/api/v1/negotiations", quiet=True) or {}).get("negotiations", [])
+                  if g.get("status") == "WAITING_HUMAN")
     if not late:
-        banner("ok", f"Semua {len(own)} kapal OceanLine tepat waktu.", "Tidak ada jadwal yang perlu diubah.")
+        teks = f"Semua <b>{len(own)}</b> kapal OceanLine tepat waktu. Tidak ada jadwal sandar yang perlu diubah."
     else:
-        lvl = "bad" if any(status_telat(x["delayHours"])[1] == "bad" for x in late) else "warn"
-        nama = " · ".join(f"{esc(x['vesselId'])} {esc(x['name'])} telat {fmt_jam(x['delayHours'])}" for x in late)
+        nama = ", ".join(f"<b>{esc(x['vesselId'])}</b> telat {fmt_jam(x['delayHours'])}" for x in late)
         tindak = ("Jadwal sandar sudah disepakati ulang dengan pelabuhan."
-                  if lk["negotiationsAgreed"] else "Menunggu penjadwalan ulang dermaga.")
-        banner(lvl, f"{len(late)} dari {len(own)} kapal OceanLine terlambat", f"{nama}. {tindak}")
+                  if lk["negotiationsAgreed"] else "Jadwal dermaga sedang diatur ulang dengan SmartPort.")
+        teks = f"<b>{len(late)}</b> dari {len(own)} kapal terlambat ({nama}). {tindak}"
+    if waiting:
+        teks += f" <b>{waiting} tawaran jadwal</b> menunggu keputusan kamu di tab <b>Jadwal Sandar</b>."
+    ui.insight(teks, "Ringkasan AI hari ini")
 
-    kpis([("Kapal dipantau", lk["vesselsTracked"], "armada OceanLine", "Kapal milik OceanLine yang dipantau AI.", ""),
-          ("Kapal terlambat", lk["vesselsDelayed"], "telat 30 menit atau lebih", "Perkiraan telat ≥ 30 menit.",
-           "bad" if lk["vesselsDelayed"] else ""),
-          ("Waktu tunggu dermaga", f"{koma(lk['totalWaitingHours'])} jam", "total semua kapal",
+    kpis([("Waktu tunggu dermaga", f"{koma(lk['totalWaitingHours'])} jam", "total semua kapal",
            "Jumlah waktu semua kapal menunggu dermaga kosong.", ""),
-          ("Biaya akibat menunggu", rp(lk["waitingCostJt"]), "bahan bakar & sewa kapal",
-           "Biaya yang timbul selama kapal menunggu dermaga.", "")])
+          ("Telat berangkat", f"{koma(lk['lateDepartureHours'])} jam", "dari jadwal berangkat",
+           "Total keterlambatan kapal meninggalkan pelabuhan (bisa kena denda pelanggan).",
+           "red" if lk["lateDepartureHours"] else ""),
+          ("Tawar-menawar jadwal", lk["negotiations"], f"{lk['negotiationsAgreed']} sudah sepakat",
+           "Negosiasi jadwal sandar dengan SmartPort.", ""),
+          ("Menunggu keputusan kamu", waiting, "tawaran jadwal", "Hanya ada bila mode 'Saya yang memutuskan' menyala.",
+           "yellow" if waiting else "")])
 
-    md("<div class='ol-section'>Kapal kami</div>")
-    md(f"<div class='ol-cards'>{''.join(card_kapal(x, now_h) for x in own)}</div>")
+    ui.section("Kapal kami", f"{len(own)} kapal · urut dari yang paling telat")
+    ui.rows([card_kapal(x, now_h) for x in sorted(own, key=lambda x: -(x.get("delayHours") or 0))])
 
     with st.expander("Lihat semua kapal dalam tabel"):
         st.dataframe(pd.DataFrame([{
@@ -507,7 +424,7 @@ with tabs[2]:
                        if sched_h is not None else "")
             rows.append(
                 f"<div class='ol-pred' style='--accent:{STATUS_COLOR[lvl]}'>"
-                f"<div><div class='name'>{esc(p['vesselId'])}</div><span class='ol-badge'>{teks}</span></div>"
+                f"<div><div class='name'>{esc(p['vesselId'])}</div>{ui.badge(teks, lvl)}</div>"
                 f"<div class='time'>{jam(p['predictedEtaUtc'])}<small>WIB · jadwal awal "
                 f"{jam(p['scheduledEtaUtc'])}</small></div>"
                 f"<div title='{esc(ISTILAH['rentang'])}'><div class='ol-range'>"
@@ -520,7 +437,7 @@ with tabs[2]:
     else:
         kosong("Belum ada perkiraan tiba.")
 
-    md("<div class='ol-section' style='margin-top:18px'>Coba sendiri: bagaimana kalau cuacanya begini?</div>")
+    ui.section("Coba sendiri: bagaimana kalau cuacanya begini?")
     st.caption("Geser kondisi laut lalu klik **Hitung**. AI akan memperkirakan berapa lama kapal akan telat.")
     with st.form("ol_whatif", border=True):
         c1, c2, c3 = st.columns(3)
@@ -558,7 +475,7 @@ with tabs[2]:
                   ("Tingkat kecocokan model", f"{m['r2'] * 100:.1f}%", "100% = sempurna", ISTILAH["r2"], "")])
             fi = pd.DataFrame([(FITUR.get(f, f), v) for f, v in m["feature_importance"].items()],
                               columns=["Faktor", "Pengaruh"]).sort_values("Pengaruh")
-            fig = px.bar(fi, x="Pengaruh", y="Faktor", orientation="h", color_discrete_sequence=["#2F80ED"],
+            fig = px.bar(fi, x="Pengaruh", y="Faktor", orientation="h", color_discrete_sequence=["#2563eb"],
                          title="Faktor yang paling memengaruhi keterlambatan")
             fig.update_layout(xaxis_tickformat=".0%", yaxis_title="", xaxis_title="")
             st.plotly_chart(plot_style(fig, 300), width="stretch")
@@ -600,9 +517,9 @@ Center. Konsesi linear berbasis waktu; mediasi memakai Nash bargaining.</p>
 def kartu_opsi(o: dict, offer: str, rec: dict, vessel_names: dict) -> str:
     tags = []
     if o["optionId"] == offer:
-        tags.append("<span class='ol-badge' style='--accent:#2F80ED'>Tawaran terminal</span>")
+        tags.append(ui.badge("TAWARAN TERMINAL", "blue"))
     if o["optionId"] == rec["option"]:
-        tags.append("<span class='ol-badge' style='--accent:#9B51E0'>Rekomendasi AI</span>")
+        tags.append(ui.badge("REKOMENDASI AI", "violet"))
     rows = []
     by_vessel = {b["vessel_id"]: b for b in o["breakdown"]}
     # kapal yang bermasalah (menunggu / telat berangkat) ditampilkan paling atas
@@ -612,15 +529,15 @@ def kartu_opsi(o: dict, offer: str, rec: dict, vessel_names: dict) -> str:
         b = by_vessel[vv["vessel_id"]]
         chips = []
         if b["wait_h"] > 0:
-            chips.append(f"<span class='ol-chip2 warn'>menunggu {fmt_jam(b['wait_h'])}</span>")
+            chips.append(ui.badge(f"menunggu {fmt_jam(b['wait_h'])}", "warn"))
         if b["late_departure_h"] > 0:
-            chips.append(f"<span class='ol-chip2 bad'>telat berangkat {fmt_jam(b['late_departure_h'])}</span>")
+            chips.append(ui.badge(f"telat berangkat {fmt_jam(b['late_departure_h'])}", "bad"))
         if not chips:
-            chips.append("<span class='ol-chip2 ok'>lancar</span>")
+            chips.append(ui.badge("lancar", "ok"))
         rows.append(f"<div class='ol-vrow'><div class='vn'>{esc(vv['vessel_id'])} · "
                     f"{esc(vessel_names.get(vv['vessel_id'], ''))}</div>"
                     f"<div class='vt'>Dermaga {esc(vv['berth_id'])} · {ui.clock(vv['start_h'])} – {ui.clock(vv['end_h'])}</div>"
-                    f"<div>{''.join(chips)}</div></div>")
+                    f"<div>{' '.join(chips)}</div></div>")
     note = f"<div class='ol-opt-note'>➕ {esc(o['note'])}</div>" if o.get("note") else ""
     lvl = "ok" if o["costJt"] <= 0.01 else ("warn" if o["costJt"] < 30 else "bad")
     return (f"<div class='ol-card' style='--accent:{STATUS_COLOR[lvl]}'>"
@@ -638,7 +555,8 @@ def keputusan_karyawan(neg: dict, vessel_names: dict) -> None:
        f"<b>{rp(-pend['aspiration'])}</b>.</div>")
     md(f"<div class='ol-cards'>{''.join(kartu_opsi(o, offer, rec, vessel_names) for o in pend['options'])}</div>")
     act = "terima" if rec["action"] == "ACCEPT" else "tawar balik minta"
-    md(f"<div class='ol-ai'>🤖 <b>Saran AI: {act} opsi {esc(rec['option'])}.</b> {esc(rec['reason'])}</div>")
+    md(ui.ai_box(f"<b>AI menyarankan: {act} opsi {esc(rec['option'])}.</b> {esc(rec['reason'])} "
+                 "Keputusan tetap di tangan kamu."))
     note = st.text_input("Pesan untuk SmartPort (opsional)", key=f"note_{neg['negId']}_{pend['round']}",
                          placeholder="mis. Kapal kami membawa kontainer prioritas untuk pabrik")
     others = [o["optionId"] for o in pend["options"] if o["optionId"] != offer]
@@ -705,6 +623,22 @@ def cerita(neg: dict) -> str:
     return f"<div class='ol-chat'>{''.join(msgs)}</div>"
 
 
+def tahap_negosiasi(neg: dict) -> str:
+    """Stepper proses negosiasi (pola yang sama dengan alur deklarasi di Customs)."""
+    rounds = neg.get("rounds") or []
+    last = rounds[-1] if rounds else {}
+    oleh = {"HUMAN": "diputuskan kamu", "AI": "diputuskan agen AI"}.get(last.get("decidedBy"), "")
+    cur = {"OPEN": 1, "WAITING_HUMAN": 2, "COUNTERED": 3, "ACCEPTED_BY_OL": 3, "AGREED": 5}.get(neg.get("status"), 1)
+    ronde = f"ronde {last.get('round')} dari 3" if last else ""
+    return ui.stepper([
+        ("Kapal telat", "", "perkiraan tiba berubah"),
+        ("SmartPort menawarkan", ronde, f"opsi {last['offer']}" if last else ""),
+        ("Keputusan OceanLine", "", "menunggu kamu" if cur == 2 else oleh),
+        ("Balasan SmartPort", "", "terima / tawar lagi"),
+        ("Jadwal baru terbit", "", f"opsi {neg['agreedOption']}" if neg.get("agreedOption") else ""),
+    ], cur)
+
+
 @st.fragment(run_every=refresh)
 def jadwal_sandar():
     hint("Kalau kapal telat, jadwal dermaga harus diatur ulang bersama terminal SmartPort. Di sini kamu bisa melihat "
@@ -740,7 +674,7 @@ def jadwal_sandar():
         keputusan_karyawan(g, names)
 
     bw = ui.get(EID, "/api/v1/berthWindows", quiet=True)
-    md("<div class='ol-section'>Jadwal sandar terkini</div>")
+    ui.section("Jadwal sandar terkini")
     if bw and bw["berthWindows"]:
         st_label = {"SCHEDULED": "Terjadwal", "PENDING": "Menunggu dokumen"}
         md("<div class='ol-berths'>" + "".join(
@@ -751,7 +685,7 @@ def jadwal_sandar():
     else:
         kosong("Belum ada jadwal sandar.", "S0 – Kondisi normal")
 
-    md("<div class='ol-section'>Cerita tawar-menawar</div>")
+    ui.section("Cerita tawar-menawar", "terbaru di atas")
     if not negs:
         kosong("Belum ada tawar-menawar jadwal.")
         return
@@ -765,6 +699,7 @@ def jadwal_sandar():
             md(f"<div class='ol-neg-head'><b>Negosiasi {esc(neg['negId'])}</b>"
                f"<span>Pemicu: {pemicu_txt.get(neg.get('trigger'), esc(neg.get('trigger') or '-'))} · "
                f"{status_txt.get(neg['status'], esc(neg['status']))}</span></div>")
+            md(tahap_negosiasi(neg))
             if not rounds:
                 st.caption("Belum ada tawaran.")
                 continue
@@ -774,11 +709,11 @@ def jadwal_sandar():
             with c2:
                 last = rounds[-1]
                 opts = list(last["utilities"])
-                colors = ["#22A06B" if o == agreed else ("#2F80ED" if o == last["offer"] else "#AAB7B8") for o in opts]
+                colors = ["#1f9d63" if o == agreed else ("#2563eb" if o == last["offer"] else "#c3c7cd") for o in opts]
                 fig = go.Figure(go.Bar(x=[f"Opsi {o}" for o in opts], y=[-last["utilities"][o] for o in opts],
                                        marker_color=colors, text=[rp(-last["utilities"][o]) for o in opts],
                                        textposition="outside", cliponaxis=False))
-                fig.add_hline(y=-last["aspiration"], line_dash="dot", line_color="#E5484D",
+                fig.add_hline(y=-last["aspiration"], line_dash="dot", line_color="#e5484d",
                               annotation_text="batas yang masih diterima", annotation_position="top left")
                 fig.update_layout(title="Kerugian OceanLine per opsi", yaxis_title="juta Rp", showlegend=False,
                                   yaxis_rangemode="tozero")
