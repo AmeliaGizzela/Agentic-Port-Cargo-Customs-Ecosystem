@@ -17,6 +17,10 @@ from sklearn.metrics import precision_score, recall_score, roc_auc_score
 FEATURES = ["log_value_ratio", "origin_risk", "importer_score", "doc_consistency", "log_weight_per_container",
             "restricted_no_permit"]
 LANE_HOURS = {"GREEN": 0.5, "YELLOW": 3.0, "RED": 8.0}
+# Ambang aturan P1-P9. Default = nilai asli (hasil evaluasi 27 run memakai ini). Bisa diubah sementara hanya lewat
+# usulan "belajar dari koreksi petugas" yang disetujui Customs Officer (decision_policy.risk_thresholds, hilang saat reset).
+DEFAULT_THRESHOLDS = {"P3_value": 0.35, "P4_pct": 0.97, "P4_value": 0.5, "P4_origin": 0.4, "P5_pct": 0.85,
+                      "P6_value": 0.6, "P7_consistency": 0.9}
 
 
 def featurize(d: dict, ref: dict, origin_risk: dict) -> dict:
@@ -78,37 +82,38 @@ class RiskModel:
         return self.metrics
 
     def _lane(self, pct: float, f: dict, intel_hit: bool = False, manifest_ok: bool = True,
-              restricted: bool = False) -> tuple[str, list[str]]:
+              restricted: bool = False, thresholds: dict | None = None) -> tuple[str, list[str]]:
+        t = {**DEFAULT_THRESHOLDS, **(thresholds or {})}
         hits = []
         if f["restricted_no_permit"]:
             hits.append("P1 barang larangan/pembatasan tanpa izin impor -> MERAH")
         if intel_hit:
             hits.append("P2 cocok dengan nota intelijen (NHI) aktif -> MERAH")
-        if f["value_ratio"] < 0.35:
+        if f["value_ratio"] < t["P3_value"]:
             hits.append(f"P3 nilai pabean {f['value_ratio']:.0%} dari nilai referensi (indikasi undervaluation berat) -> MERAH")
-        if pct >= 0.97 and (f["value_ratio"] < 0.5 or f["origin_risk"] >= 0.4):
+        if pct >= t["P4_pct"] and (f["value_ratio"] < t["P4_value"] or f["origin_risk"] >= t["P4_origin"]):
             hits.append(f"P4 skor anomali persentil {pct:.0%} + risiko nilai/negara asal -> MERAH")
         if hits:
             return "RED", hits
-        if pct >= 0.85:
+        if pct >= t["P5_pct"]:
             hits.append(f"P5 skor anomali tinggi (persentil {pct:.0%}) -> KUNING")
-        if f["value_ratio"] < 0.6:
+        if f["value_ratio"] < t["P6_value"]:
             hits.append(f"P6 nilai pabean {f['value_ratio']:.0%} dari referensi -> KUNING")
-        if f["doc_consistency"] < 0.9:
-            hits.append("P7 konsistensi dokumen < 0,90 -> KUNING")
+        if f["doc_consistency"] < t["P7_consistency"]:
+            hits.append(f"P7 konsistensi dokumen < {t['P7_consistency']:.2f} -> KUNING".replace(".", ","))
         if not manifest_ok:
             hits.append("P8 deklarasi tidak cocok dengan manifest kapal -> KUNING")
         if restricted:
             hits.append("P9 komoditas lartas (izin ada) -> pemeriksaan dokumen KUNING")
         return ("YELLOW", hits) if hits else ("GREEN", ["Tidak ada aturan risiko yang terpicu"])
 
-    def assess(self, d: dict, intel_hit: bool = False, manifest_ok: bool = True) -> dict:
+    def assess(self, d: dict, intel_hit: bool = False, manifest_ok: bool = True, thresholds: dict | None = None) -> dict:
         f = featurize(d, self.ref, self.origin_risk)
         x = pd.DataFrame([[f[k] for k in FEATURES]], columns=FEATURES)
         raw = float(-self.model.score_samples(x)[0])
         pct = float(np.searchsorted(self.score_sorted, raw) / len(self.score_sorted))
         restricted = int(self.ref[d["hs_code"]]["restricted"]) == 1
-        lane, hits = self._lane(pct, f, intel_hit, manifest_ok, restricted)
+        lane, hits = self._lane(pct, f, intel_hit, manifest_ok, restricted, thresholds)
         # kontribusi fitur sederhana: deviasi terhadap median historis (untuk explainability)
         contrib = {"value_ratio": round(f["value_ratio"], 3), "origin_risk": f["origin_risk"],
                    "importer_score": f["importer_score"], "doc_consistency": f["doc_consistency"]}
