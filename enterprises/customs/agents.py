@@ -280,6 +280,14 @@ class RiskAgent(Agent):
         self.repo, self.model, self.desk = repo, model, desk
         super().__init__(ctx)
 
+    def _share_redacted(self, perception: str) -> None:
+        """Decision trace global hanya menerima ringkasan (governance data_minimization): skor anomali, aturan yang
+        terpicu, dan isi nota intelijen tetap di audit lokal Customs."""
+        rec = dict(self.last_decision)
+        rec["perception"] = perception
+        rec["reasoning"] = ["Detail skor risiko & aturan hanya di audit lokal Customs (data minimization)"]
+        self.ctx.bus.report_decision(rec)
+
     def _intel_hit(self, d: dict) -> bool:
         for a in self.repo.db.query("SELECT * FROM intel_alerts"):
             if d["hs_code"].startswith(a["hs_prefix"]) and a["origin"] in (d["origin_country"], "*"):
@@ -319,7 +327,8 @@ class RiskAgent(Agent):
                     [f"Skor anomali {a['anomaly_score']} (persentil {a['anomaly_percentile']:.0%})",
                      f"Rasio nilai/referensi {a['features']['value_ratio']:.2f}"] + a["rule_hits"] + a["verification"],
                     f"REKOMENDASI jalur {a['recommended_lane']} -> menunggu keputusan petugas", human_required=True,
-                    details=a)
+                    details=a, share=False)
+        self._share_redacted(f"Deklarasi {d['declaration_no']} ({d['shipment_ref']})")
         self.reply(msg, "INFORM", {"declaration_no": d["declaration_no"], "shipment_ref": d["shipment_ref"],
                                    "status": "UNDER_REVIEW"}, task="declaration_received")
         # Minta dokumen yang kurang ke ImportExport. Hanya saat petugas manusia bertugas (auto_officer OFF):
@@ -352,7 +361,8 @@ class RiskAgent(Agent):
                     [f"Deklarasi aktif dinilai ulang; eskalasi: {escalated or '-'}",
                      "Kontainer yang belum keluar gate direkomendasikan HOLD untuk pemeriksaan fisik"],
                     f"Rekomendasi HOLD {escalated} -> menunggu keputusan petugas" if escalated else "Tidak ada eskalasi",
-                    human_required=bool(escalated))
+                    human_required=bool(escalated), share=False)
+        self._share_redacted("Nota intelijen baru (isi rahasia)")
         if self.ctx.config.get("auto_officer"):
             for no in escalated:
                 self.desk.decide(no, "HOLD", "SIM-OFFICER-01", OFFICER_ROLE, "Hold berdasarkan NHI", "RED",
