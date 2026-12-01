@@ -283,7 +283,7 @@ Yang perlu diketahui PIC lain
 - Hasil evaluasi **tidak berubah** (J dan jumlah pesan 27 run sama dengan `results/evaluation_results.csv`).
 
 Test
-- `tests/test_importexport.py` (tanpa server) dan `tests/test_integration_importexport.py` (butuh `python run_all.py --no-dash`; mencakup Control Center ↔ ImportExport: registry, governance, KPI/schema mapping, event S2, MCP, persetujuan express, tender ulang). Total test sekarang **93** (17 lama + 76 baru), semua lulus.
+- `tests/test_importexport.py` (tanpa server) dan `tests/test_integration_importexport.py` (butuh `python run_all.py --no-dash`; mencakup Control Center ↔ ImportExport: registry, governance, KPI/schema mapping, event S2, MCP, persetujuan express, tender ulang). Total test sekarang **94** (18 lama + 76 baru), semua lulus.
 
 Belum dikerjakan: screenshot baru `docs/screenshots/4x_importexport_*.png` (tampilan tab berubah).
 
