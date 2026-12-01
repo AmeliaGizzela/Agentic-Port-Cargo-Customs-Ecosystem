@@ -306,9 +306,8 @@ Amel, Jovi, Amar, Adit, dan Iko. Iko menutup demo dan menyerahkan ke Amel untuk 
 
 ## 3. Skrip demo (slide 22) · 9 menit · tiap orang mendemokan agennya sendiri
 
-**Persiapan (30 menit sebelum tampil, oleh Syakirah):** jalankan `python run_all.py --open` dari folder proyek di branch
-`main`, tunggu 12 proses menyala, login di keenam dashboard, jalankan S1 sekali sebagai pemanasan, lalu susun 6 tab
-browser berurutan 8500–8505. Zoom browser 110–125%. Siapkan `docs/screenshots/` sebagai cadangan.
+**Persiapan:** ikuti bagian 2 di `docs/PANDUAN_DEMO.md` (termasuk Amel menyalakan sakelar "Saya yang memutuskan" di
+OceanLine sebelum demo, dan mematikannya lagi setelah presentasi).
 
 **Alur demo:** satu skenario (S1, kapal telat karena badai) diikuti dari hulu ke hilir. Setiap orang membuka tab
 dashboard-nya, menjelaskan **apa yang dilihat, diputuskan, dan dikirim agennya**, lalu menyerahkan ke pemilik agen
@@ -320,16 +319,20 @@ proxy petugas **ON** → **▶️ Reset & jalankan skenario** → nyalakan perba
 **Percakapan Agen**.
 > "Agen di Control Center adalah koordinator. Ia tidak memerintah perusahaan, tapi menjadi jalur pesan dan penengah.
 > Saya suntikkan gangguan: badai membuat kapal V001 telat 4 jam. Di diagram ini terlihat pesan yang mengalir antar-agen
-> secara langsung. Tidak ada yang menyuruh mereka berunding; setiap agen bereaksi sendiri. Sekarang setiap pemilik agen
-> akan menunjukkan apa yang dilakukan agennya, dimulai dari OceanLine."
+> secara langsung: OceanLine mendeteksi kapal telat, SmartPort mengirim tawaran jadwal baru. Tawaran itu sekarang
+> menunggu keputusan karyawan OceanLine. Amel, silakan."
 
 ### Demo 2 · Amel · 🚢 OceanLine (8501) · 1:15
-**Lakukan:** tab **Kapan Tiba?** → tunjukkan V001. Lalu tab **Di Mana Kapalnya?** sekilas.
-> "Agen OceanLine yang pertama sadar ada masalah. Agen prediksinya membaca data cuaca, lalu memperkirakan V001
-> terlambat sekitar **4,1 jam**, dengan rentang paling cepat 3,2 dan paling lambat 4,2 jam. Karena selisihnya lebih dari
-> setengah jam, agen ini otomatis mengirim peringatan ke SmartPort. Di peta ini terlihat posisi kapal-kapal kami.
-> Setelah itu, agen negosiasi OceanLine yang akan berunding soal jadwal sandar. Jovi akan menunjukkan dari sisi
-> terminal."
+**Lakukan:** tab **Kapan Tiba?** → kartu V001, lalu "Coba sendiri" (badai 3,6 m / 35 knot → Hitung; tenang 1,0 m /
+10 knot → Hitung). Lalu tab **Jadwal Sandar** → kotak "Tawaran masuk dari SmartPort" → isi pesan → **↩️ Tawar balik:
+minta opsi C**. *(Sakelar "Saya yang memutuskan" sudah dinyalakan Amel saat persiapan.)*
+> "Agen prediksi OceanLine yang pertama sadar ada masalah: V001 diperkirakan telat sekitar 4 jam, dari 08:00 menjadi
+> 12:00. Kalau saya isi badai, hasilnya telat 4,1 jam; kalau tenang, hanya sekitar setengah jam. Agen negosiasi kami
+> biasanya memutuskan sendiri, tapi hari ini saya mengambil alih sebagai karyawan. SmartPort menawarkan opsi A yang
+> membuat kami rugi Rp37,7 juta; AI menyarankan minta opsi C yang hanya Rp15 juta. Saya tawar balik minta opsi C.
+> Jovi akan menunjukkan bagaimana SmartPort menanggapinya."
+
+> Input lengkap, hasil yang muncul, dan skrip penjelasan setiap agen ada di **`docs/PANDUAN_DEMO.md`**.
 
 ### Demo 3 · Jovi · ⚓ SmartPort (8502) · 1:30
 **Lakukan:** tab **Tawar-menawar** → buka negosiasi S1. Lalu tab **Jadwal Berubah Apa?**.
