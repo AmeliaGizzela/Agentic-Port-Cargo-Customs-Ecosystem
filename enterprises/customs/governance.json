@@ -22,7 +22,8 @@
   "decision_policy": {
     "lane_hours": {"GREEN": 0.5, "YELLOW": 3.0, "RED": 8.0},
     "red_inspection_after_discharge_h": 6.0,
-    "importer_scores": {"PT ImportExport Corp": 0.85}
+    "importer_scores": {"PT ImportExport Corp": 0.85},
+    "request_missing_documents": true
   },
   "human_approval_required": [
     "SEMUA keputusan release (SPPB), hold, dan penolakan wajib oleh petugas Bea Cukai (role Customs Officer)",

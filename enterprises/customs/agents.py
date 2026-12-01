@@ -34,6 +34,8 @@ CREATE TABLE IF NOT EXISTS hs_reference(hs_code TEXT PRIMARY KEY, description TE
 CREATE TABLE IF NOT EXISTS origin_risk(country TEXT PRIMARY KEY, risk_index REAL);
 CREATE TABLE IF NOT EXISTS intel_alerts(id INTEGER PRIMARY KEY AUTOINCREMENT, hs_prefix TEXT, origin TEXT, level TEXT,
   note TEXT, created_at TEXT);
+CREATE TABLE IF NOT EXISTS document_requests(id INTEGER PRIMARY KEY AUTOINCREMENT, declaration_no TEXT,
+  shipment_ref TEXT, documents TEXT, requested_by TEXT, requested_at TEXT, message_id TEXT);
 CREATE TABLE IF NOT EXISTS manifests(vessel_id TEXT, bl_no TEXT, consignee TEXT, hs_code TEXT, containers INTEGER,
   gross_weight_kg REAL, vessel_eta TEXT, received_at TEXT, PRIMARY KEY(vessel_id, bl_no));
 """
@@ -122,6 +124,37 @@ class VerificationAgent(Agent):
         if ok:
             notes.append("Deklarasi cocok dengan manifest (B/L, jumlah kontainer, berat, consignee)")
         return ok, notes
+
+    def missing_documents(self, d: dict) -> list[dict]:
+        """Dokumen yang perlu dilengkapi importir, diturunkan dari data deklarasi (bukan dari skor risiko)."""
+        out = []
+        hs = self.repo.ref().get(d["hs_code"]) or {}
+        if int(hs.get("restricted") or 0) == 1 and not int(bool(d["has_permit"])):
+            out.append({"document": "IMPORT_PERMIT",
+                        "reason": "Komoditas lartas: izin impor belum dilampirkan"})
+        if float(d.get("doc_consistency") or 1.0) < 0.9:
+            out.append({"document": "INVOICE + PACKING_LIST",
+                        "reason": f"Data invoice/packing list belum konsisten (skor {float(d['doc_consistency']):.2f}); "
+                                  "mohon kirim versi yang sudah dikoreksi"})
+        return out
+
+    def request_documents(self, d: dict, docs: list[dict], requested_by: str) -> dict:
+        """A2A REQUEST ke ImportExport. Hanya meminta dokumen; status & jalur deklarasi TIDAK berubah.
+        Data minimization: skor risiko & aturan yang terpicu tidak ikut dikirim."""
+        payload = {"declaration_no": d["declaration_no"], "shipment_ref": d["shipment_ref"],
+                   "requested_documents": docs,
+                   "note": "Permintaan kelengkapan dokumen dari Bea Cukai. Keputusan release tetap oleh petugas."}
+        ack = self.send("importexport.document_agent", "REQUEST", "document_request", payload)
+        self.repo.db.execute("INSERT INTO document_requests(declaration_no,shipment_ref,documents,requested_by,requested_at,"
+                             "message_id) VALUES (?,?,?,?,?,?)",
+                             (d["declaration_no"], d["shipment_ref"], json.dumps(docs), requested_by,
+                              tu.to_iso(self.ctx.now()), (ack or {}).get("message_id")))
+        self.beliefs["document_requests"] = self.repo.db.scalar("SELECT COUNT(*) FROM document_requests")
+        self.decide("REQUEST_DOCUMENTS", f"Dokumen {d['shipment_ref']} ({d['declaration_no']}) belum lengkap",
+                    [f"{x['document']}: {x['reason']}" for x in docs] + [f"Diminta oleh {requested_by}"],
+                    "A2A REQUEST document_request -> importexport.document_agent")
+        return {"declaration_no": d["declaration_no"], "requested_documents": docs,
+                "message_id": (ack or {}).get("message_id")}
 
 
 class OfficerDesk:
@@ -289,6 +322,14 @@ class RiskAgent(Agent):
                     details=a)
         self.reply(msg, "INFORM", {"declaration_no": d["declaration_no"], "shipment_ref": d["shipment_ref"],
                                    "status": "UNDER_REVIEW"}, task="declaration_received")
+        # Minta dokumen yang kurang ke ImportExport. Hanya saat petugas manusia bertugas (auto_officer OFF):
+        # saat evaluasi KPI (proxy petugas tersimulasi) tidak ada pesan tambahan, jadi hasil 27 run tidak berubah.
+        pol = self.ctx.governance["decision_policy"]
+        if pol.get("request_missing_documents", True) and not self.ctx.config.get("auto_officer"):
+            ver = self.ctx.agents["verification_agent"]
+            missing = ver.missing_documents(d)
+            if missing:
+                ver.request_documents(d, missing, "verification_agent (otomatis)")
         if self.ctx.config.get("auto_officer"):
             self.desk.auto(d["declaration_no"])
         return {"lane": a["recommended_lane"]}

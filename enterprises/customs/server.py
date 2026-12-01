@@ -16,7 +16,7 @@ from common.agent_base import EnterpriseContext
 from common.config import DATA_DIR, enterprise_db_path, model_dir
 from common.db import Database
 from common.enterprise_base import consumer_from_key, create_enterprise_app, make_guard, register_tool
-from enterprises.customs.agents import CustomsRepo, OfficerDesk, RiskAgent, VerificationAgent
+from enterprises.customs.agents import OFFICER_ROLE, CustomsRepo, OfficerDesk, RiskAgent, VerificationAgent
 from enterprises.customs.risk_model import RiskModel
 
 EID = "customs"
@@ -95,6 +95,11 @@ def _decl(r: dict) -> dict:
         last["features"] = json.loads(last["features"])
     r["latest_assessment"] = last
     r["explanation"] = explain(r, last)
+    reqs = db.query("SELECT documents, requested_by, requested_at, message_id FROM document_requests "
+                    "WHERE declaration_no=? ORDER BY id", (r["declaration_no"],))
+    for x in reqs:
+        x["documents"] = json.loads(x["documents"])
+    r["document_requests"] = reqs
     return r
 
 
@@ -139,6 +144,30 @@ def officer_decision(body: OfficerDecision, x_api_key: str | None = Header(defau
         raise HTTPException(404, "deklarasi tidak ditemukan")
 
 
+class DocumentRequest(BaseModel):
+    declaration_no: str
+    officer: str = "Petugas-01"
+
+
+@app.post("/customs/api/officer/request-documents", tags=["native"])
+def request_documents(body: DocumentRequest, x_api_key: str | None = Header(default=None),
+                      x_user_role: str | None = Header(default=None)):
+    """Petugas meminta ImportExport melengkapi dokumen (A2A REQUEST lewat verification_agent)."""
+    if consumer_from_key(x_api_key) != EID:
+        raise HTTPException(403, "Hanya sistem internal Customs yang dapat mengirim permintaan dokumen")
+    if (x_user_role or "") != OFFICER_ROLE:
+        raise HTTPException(403, f"Hanya role {OFFICER_ROLE} yang boleh meminta dokumen")
+    with ctx.lock:
+        d = repo.declaration(body.declaration_no)
+        if d is None:
+            raise HTTPException(404, "deklarasi tidak ditemukan")
+        ver = ctx.agents["verification_agent"]
+        missing = ver.missing_documents(d)
+        if not missing:
+            raise HTTPException(422, "Tidak ada dokumen yang terdeteksi kurang untuk deklarasi ini")
+        return ver.request_documents(d, missing, f"{body.officer} ({OFFICER_ROLE})")
+
+
 @app.get("/customs/api/officer/decisions", tags=["native"])
 def officer_log(consumer: str = Depends(make_guard(ctx, "review_queue"))):
     return {"decisions": db.query("SELECT * FROM officer_decisions ORDER BY id DESC")}
@@ -166,7 +195,16 @@ def officer_kpi(consumer: str = Depends(make_guard(ctx, "review_queue"))):
             if timed else None,
             "avg_wait_h_by_lane": {ln: round(sum(x["wait_h"] for x in timed if x["ai_lane"] == ln) /
                                              max(1, sum(1 for x in timed if x["ai_lane"] == ln)), 2)
-                                   for ln in lane_h if any(x["ai_lane"] == ln for x in timed)}}
+                                   for ln in lane_h if any(x["ai_lane"] == ln for x in timed)},
+            "document_requests": db.scalar("SELECT COUNT(*) FROM document_requests")}
+
+
+@app.get("/customs/api/document-requests", tags=["native"])
+def document_requests(consumer: str = Depends(make_guard(ctx, "review_queue"))):
+    rows = db.query("SELECT * FROM document_requests ORDER BY id DESC")
+    for x in rows:
+        x["documents"] = json.loads(x["documents"])
+    return {"requests": rows}
 
 
 @app.get("/customs/api/risk-model", tags=["native"])
