@@ -229,17 +229,27 @@ def counterfactual(model, d: dict, importer_score: float, intel_hit: bool, manif
 
 
 # ----------------------------------------------------------------------------- E. tenggat dari ETA kapal
+def _durasi(h: float) -> str:
+    """Jam desimal -> teks Indonesia, mis. 1.5 -> '1 jam 30 menit'."""
+    m = round(abs(h) * 60)
+    j, r = divmod(m, 60)
+    return f"{j} jam {r} menit" if j and r else f"{j} jam" if j else f"{r} menit"
+
+
 def eta_deadline(manifest: dict | None, now_h: float, eta_h: float | None) -> dict | None:
     if not manifest or eta_h is None:
         return None
     discharge = eta_h + DISCHARGE_AFTER_ETA_H
     slack = round(discharge - now_h, 2)
+    vid = manifest["vessel_id"]
     if slack < 0:
-        state, text = "late", f"Kontainer sudah selesai dibongkar {abs(slack):.1f} jam lalu dan menunggu keputusan di yard."
+        state, text = "late", f"Kontainer sudah selesai dibongkar {_durasi(slack)} lalu dan menunggu keputusan di yard."
+    elif slack < 1 / 60:
+        state, text = "soon", f"Kapal {vid} selesai bongkar sekarang; putuskan segera agar kontainer tidak menumpuk."
     elif slack <= 2:
-        state, text = "soon", f"Kapal {manifest['vessel_id']} selesai bongkar dalam {slack:.1f} jam; putuskan sebelum itu."
+        state, text = "soon", f"Kapal {vid} selesai bongkar dalam {_durasi(slack)}; putuskan sebelum itu."
     else:
-        state, text = "ok", f"Kapal {manifest['vessel_id']} selesai bongkar dalam {slack:.1f} jam."
+        state, text = "ok", f"Kapal {vid} selesai bongkar dalam {_durasi(slack)}."
     return {"vessel_id": manifest["vessel_id"], "eta_h": round(eta_h, 2), "discharge_h": round(discharge, 2),
             "slack_h": slack, "state": state, "text": text, "source": "Manifest BC 1.1 dari OceanLine"}
 
