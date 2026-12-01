@@ -257,5 +257,6 @@ def test_eta_deadline_text_is_indonesian():
 def test_customs_dashboard_opens_web_app():
     """Port 8505 (tautan dari Control Center) langsung menampilkan web app, bukan tampilan Customs kedua."""
     src = (Path(__file__).resolve().parents[1] / "dashboards" / "app_customs.py").read_text(encoding="utf-8")
-    assert "components.iframe(WEB" in src and 'WEB = f"{api_url(EID)}/ui/"' in src
+    assert 'WEB = f"{api_url(EID)}/ui/"' in src
+    assert "window.location.replace" in src and "components.iframe(WEB" in src  # redirect + cadangan iframe
     assert "st.tabs(" not in src
