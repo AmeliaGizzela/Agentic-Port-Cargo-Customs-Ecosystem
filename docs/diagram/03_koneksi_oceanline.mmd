@@ -1,0 +1,34 @@
+flowchart LR
+  subgraph IN["Masuk ke OceanLine"]
+    ENV["Lingkungan / skenario<br/>ENV_EVENT start_of_day, weather_update"]
+    SPin["SmartPort<br/>berth_plan · PROPOSE · CONFIRM"]
+    CCin["Control Center<br/>REQUEST mediation_utility"]
+    AIS["AISStream.io (opsional)<br/>kapal sungguhan, hanya peta"]
+  end
+  subgraph OL["🚢 OceanLine :8001"]
+    ETA["eta_agent<br/>model GradientBoosting"]
+    NEG["negotiation_agent<br/>utilitas U_OL + karyawan"]
+    MAN["manifest_agent"]
+    DB[("oceanline.db<br/>documents + auditEvents")]
+  end
+  subgraph OUT["Keluar dari OceanLine"]
+    SPout["SmartPort<br/>eta_update · ACCEPT / COUNTER_PROPOSE"]
+    CUout["Customs<br/>cargo_manifest + ETA terbaru"]
+    IEout["ImportExport<br/>arrival_notice, B/L miliknya saja"]
+    CCout["Control Center<br/>trace · utilitas mediasi"]
+  end
+  ENV --> ETA
+  SPin --> NEG
+  CCin --> NEG
+  AIS -.-> DB
+  ETA --> DB
+  NEG --> DB
+  MAN --> DB
+  ETA --> SPout
+  NEG --> SPout
+  MAN --> CUout
+  MAN --> IEout
+  NEG --> CCout
+  ETA --> CCout
+  CUx["Customs · MCP get_manifest (cadangan)"] -. baca .-> MAN
+  CCk["Control Center · GET shared/kpi, fleetEta"] -. baca .-> DB

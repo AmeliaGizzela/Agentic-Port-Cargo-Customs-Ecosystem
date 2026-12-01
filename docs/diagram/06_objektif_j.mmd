@@ -1,0 +1,6 @@
+flowchart LR
+  C["C · biaya total (juta Rp)<br/>tunggu kapal + crane/lembur SmartPort<br/>+ truk GlobalCargo + denda ImportExport<br/>+ 0,1 × dwell × trip"] --> J
+  T["T · waktu (jam)<br/>rata-rata tunggu kapal<br/>+ rata-rata dwell kontainer"] --> J
+  R["R · risiko<br/>menunggu rilis/4 + antre petugas + ditahan<br/>+ dokumen belum lengkap<br/>+ 10 × rilis tanpa manusia"] --> J
+  Q["Q · tepat waktu<br/>OnTimeRate GlobalCargo"] --> J
+  J{{"J = 0,4·C/300 + 0,3·T/9 + 0,2·R/2 − 0,1·Q<br/>makin kecil makin baik<br/>S1 kolaboratif = 0,6314"}}

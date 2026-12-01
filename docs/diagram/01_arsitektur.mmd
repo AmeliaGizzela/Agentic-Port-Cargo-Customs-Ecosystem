@@ -1,0 +1,21 @@
+flowchart TB
+  subgraph CC["🌐 Global Agentic Control Center · API :8000 · Dashboard :8500"]
+    BUS[["Message bus A2A<br/>/a2a/send → antre FIFO → /a2a/inbox"]]
+    TR["Decision trace<br/>/trace"]
+    KPI["KPI ekosistem &amp; objektif J<br/>/kpi"]
+    SC["Skenario S0–S8<br/>/scenario/run"]
+    MAP["Schema mapping kanonik<br/>/ecosystem/state"]
+  end
+  OL["🚢 OceanLine Shipping<br/>:8001 · JSON doc store<br/>camelCase · UTC Z"]
+  SP["⚓ SmartPort Terminal<br/>:8002 · SQL relasional<br/>snake_case · WIB"]
+  GC["🚚 GlobalCargo Logistics<br/>:8003 · SQL PascalCase<br/>epoch"]
+  IE["🏭 ImportExport Corp<br/>:8004 · XML<br/>dd/mm/yyyy"]
+  CU["🛃 Customs Authority<br/>:8005 · SQL snake_case<br/>ISO +07:00"]
+  OL <-->|A2A| BUS
+  SP <-->|A2A| BUS
+  GC <-->|A2A| BUS
+  IE <-->|A2A| BUS
+  CU <-->|A2A| BUS
+  KPI -. "GET shared KPI (kunci CC)" .-> OL & SP & GC & IE & CU
+  CU -. "MCP get_manifest" .-> OL
+  CU -. "REST /api/xml/dokumen" .-> IE

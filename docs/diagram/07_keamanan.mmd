@@ -1,0 +1,8 @@
+flowchart TB
+  K["Permintaan + header X-API-Key"] --> G{"Kunci milik siapa?"}
+  G -->|tidak ada / salah| E401["401 ditolak"]
+  G -->|perusahaan lain| GOV{"governance.json<br/>mengizinkan resource ini?"}
+  GOV -->|tidak| E403["403 ditolak + dicatat di audit"]
+  GOV -->|ya| OK1["200 · data dibatasi<br/>(data minimization)"]
+  G -->|pemilik| OK2["200 · akses penuh<br/>ke datanya sendiri"]
+  G -->|control_center| ADM["200 · endpoint admin<br/>KPI, skenario, registry, status agen"]

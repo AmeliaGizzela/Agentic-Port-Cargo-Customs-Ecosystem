@@ -1,0 +1,16 @@
+stateDiagram-v2
+  [*] --> OPEN: SmartPort PROPOSE
+  OPEN --> WAITING_HUMAN: mode Saya yang memutuskan
+  OPEN --> COUNTERED: AI tawar balik
+  OPEN --> ACCEPTED_BY_OL: AI terima
+  WAITING_HUMAN --> COUNTERED: karyawan tawar balik
+  WAITING_HUMAN --> ACCEPTED_BY_OL: karyawan terima
+  WAITING_HUMAN --> AI_TIMEOUT: 120 detik tanpa keputusan
+  AI_TIMEOUT --> COUNTERED: rekomendasi AI
+  AI_TIMEOUT --> ACCEPTED_BY_OL: rekomendasi AI
+  COUNTERED --> OPEN: tawaran ronde berikut
+  COUNTERED --> AGREED: SmartPort CONFIRM
+  ACCEPTED_BY_OL --> AGREED: SmartPort CONFIRM
+  COUNTERED --> MEDIASI: ronde 3 buntu
+  MEDIASI --> AGREED: Control Center, Nash bargaining
+  AGREED --> [*]

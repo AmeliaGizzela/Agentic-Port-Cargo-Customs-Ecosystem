@@ -1,0 +1,72 @@
+erDiagram
+  DOCUMENTS {
+    TEXT collection PK "nama koleksi"
+    TEXT doc_id PK "vesselId / vesselId-blNo / negId"
+    TEXT body "dokumen JSON camelCase"
+    TEXT updated_at "waktu nyata ISO"
+  }
+  AUDITEVENTS {
+    INTEGER seq PK
+    TEXT ts_real
+    REAL sim_time_h
+    TEXT agent
+    TEXT action "PREDICT_ETA, NEGOTIATE, ..."
+    TEXT detail "JSON"
+    INTEGER human_required
+    TEXT prev_hash "hash entri sebelumnya"
+    TEXT hash "SHA-256 berantai"
+  }
+  VESSELS {
+    string vesselId PK "V001-V006"
+    string name
+    string operator
+    bool ownFleet "4 milik OceanLine"
+    float loaM
+    float draftM
+    int capacityTeu
+    json voyage "ETA, berangkat, kecepatan, jarak"
+    json position "lat, lon"
+    json cargo "importContainers"
+  }
+  MANIFESTS {
+    string blNo PK
+    string vesselId FK
+    string consignee
+    string shipmentRef "SHP-001..006"
+    string hsCode
+    int containers
+    int grossWeightKg
+  }
+  ETAPREDICTIONS {
+    string vesselId PK
+    json features "7 fitur cuaca dan kapal"
+    float rawDelayHours
+    float p10
+    float p90
+    float appliedDelayHours "dibulatkan 0,5 jam"
+    string predictedEtaUtc
+  }
+  BERTHWINDOWS {
+    string vesselId PK
+    string berthId "B1-B3"
+    string startUtc
+    string endUtc
+    string status
+    int planVersion
+  }
+  NEGOTIATIONS {
+    string negId PK "dari SmartPort"
+    json rounds "tawaran, utilitas, keputusan"
+    string status "OPEN ... AGREED"
+    json pending "menunggu karyawan"
+    string agreedOption
+  }
+  DOCUMENTS ||--o{ VESSELS : "koleksi vessels"
+  DOCUMENTS ||--o{ MANIFESTS : "koleksi manifests"
+  DOCUMENTS ||--o{ ETAPREDICTIONS : "koleksi etaPredictions"
+  DOCUMENTS ||--o{ BERTHWINDOWS : "koleksi berthWindows"
+  DOCUMENTS ||--o{ NEGOTIATIONS : "koleksi negotiations"
+  VESSELS ||--o{ MANIFESTS : "membawa"
+  VESSELS ||--o| ETAPREDICTIONS : "diprediksi"
+  VESSELS ||--o| BERTHWINDOWS : "dijadwalkan"
+  NEGOTIATIONS }o--o{ VESSELS : "opsi jadwal"

@@ -1,0 +1,24 @@
+sequenceDiagram
+  autonumber
+  participant ENV as Skenario S1
+  participant OL as OceanLine
+  participant SP as SmartPort
+  participant CU as Customs
+  participant IE as ImportExport
+  participant GC as GlobalCargo
+  ENV->>OL: ENV_EVENT weather_update (angin 35 kn, gelombang 3,6 m)
+  Note over OL: AI: V001 telat 4,1 jam, ETA 08:00 → 12:00 WIB
+  OL->>SP: ALERT eta_update
+  OL->>CU: INFORM cargo_manifest (ETA baru)
+  OL->>IE: INFORM arrival_notice
+  IE->>SP: INFORM document_status
+  SP->>SP: MIP hitung ulang jadwal dermaga
+  SP->>OL: PROPOSE berth_negotiation (opsi A)
+  Note over OL: Kerugian A=37,7 · B=52 · C=15 jt (AI atau karyawan memutuskan)
+  OL->>SP: COUNTER_PROPOSE opsi C
+  SP->>OL: CONFIRM opsi C (ronde 2)
+  SP->>OL: INFORM berth_plan v3
+  SP->>GC: INFORM container_availability
+  SP->>IE: INFORM container_status
+  GC->>GC: VRP jadwal truk + AI risiko telat
+  GC->>IE: INFORM delivery_plan
