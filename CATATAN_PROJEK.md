@@ -278,12 +278,21 @@ Tugas khusus (paling sensitif karena menyangkut human-in-the-loop):
 - Screenshot `docs/screenshots/50`–`53_customs_*.png` diganti.
 
 *Tahap lanjutan: web app petugas + fitur agentik lintas perusahaan*
-- **Web app petugas** di `http://127.0.0.1:8005/ui/` (`enterprises/customs/web/`, HTML/CSS/JS tanpa CDN, bisa offline). Gaya dashboard SaaS minimal: sidebar hitam, kartu per deklarasi dengan progress bar, halaman detail dengan stepper proses (Diterima → Verifikasi → Rekomendasi AI → Keputusan petugas → Status ke SmartPort & ImportExport). Memakai API & agen yang sama; dashboard Streamlit :8505 tetap ada (tombol "Buka dashboard web petugas") sebagai cadangan. Tidak ada file bersama yang diubah.
+- **Web app petugas** di `http://127.0.0.1:8005/ui/` (`enterprises/customs/web/`, HTML/CSS/JS tanpa CDN, bisa offline). Gaya dashboard SaaS minimal: sidebar hitam, kartu per deklarasi dengan progress bar, halaman detail dengan stepper proses (Diterima → Verifikasi → Rekomendasi AI → Keputusan petugas → Status ke SmartPort & ImportExport). Memakai API & agen yang sama. Tidak ada file bersama yang diubah.
 - **A. Cek silang 3 sumber:** `verification_agent` membaca dokumen asli hasil NLP ImportExport (`/api/xml/dokumen`, resource `dokumen` yang memang hanya untuk Customs) dan manifest OceanLine, lalu membandingkan per field (nilai, HS, asal, berat, kontainer, consignee, B/L, izin, COO). Contoh: SHP-005 berat packing list 151.200 kg vs B/L 150.000 kg → "toleransi".
 - **B. Apa yang mengubah jalur (counterfactual):** perubahan minimal yang menurunkan jalur atau menghapus aturan, mis. SHP-006 MERAH → KUNING bila nilai pabean ≥ USD 252.000 (35% referensi). Langkah yang bisa dilakukan importir ikut dikirim di `REQUEST document_request` ke ImportExport (`how_to_resolve`), tanpa skor risiko.
 - **E. Tenggat dari kapal:** ETA di manifest OceanLine → jam selesai bongkar; antrian bisa diurutkan per jam bongkar.
 - **F. Belajar dari petugas:** statistik override per aturan → usulan ambang (mis. P5 85% → 88% setelah 2 dari 2 keputusan diturunkan petugas). Berlaku hanya bila Customs Officer menyetujui + alasan (403/422), diaudit `POLICY_THRESHOLD_CHANGE`, antrian dinilai ulang, dan kembali ke default saat reset. Ambang default tidak berubah (`DEFAULT_THRESHOLDS`).
 - Screenshot baru `docs/screenshots/54`–`57_customs_web_*.png`.
+
+*Perbaikan: satu tampilan Customs (masukan Amelia setelah mencoba dari Control Center)*
+- Masalah: dari Control Center, tautan Customs membuka dashboard Streamlit lama (:8505), sedangkan web app baru hanya lewat tombol. Jadi ada **dua tampilan Customs** yang isinya tumpang tindih.
+- Sekarang **:8505 langsung menampilkan web app** memenuhi layar (`app_customs.py` hanya membungkus `:8005/ui/`). Tautan Control Center, banner "deklarasi menunggu keputusan petugas", dan tautan dari dashboard lain otomatis membuka web app. Tampilan Streamlit Customs yang lama dihapus.
+- Isi Streamlit yang belum ada di web app dipindahkan: **Aturan Kebijakan** (P1–P9, target waktu per jalur, nota intelijen), **Agen & Pesan A2A** (status 2 agen + pesan), **Data Explorer** (9 endpoint asli, tabel + JSON). Mode petugas (auto_officer) dan login simulasi sudah ada.
+- **Terhubung ke Control Center:** bilah atas menampilkan status skenario dari Control Center (nama skenario, strategi, berjalan/selesai, waktu simulasi) lewat `GET /customs/api/ecosystem-status`, tombol **← Kembali ke Control Center**, dan tautan ke 4 dashboard perusahaan lain di sidebar.
+- Teks tenggat kapal kini berbahasa Indonesia ("1 jam 30 menit", "selesai bongkar sekarang"), bukan "0.0 jam".
+- Screenshot `50`–`57` diambil ulang dari :8505, ditambah `58_customs_web_aturan_kebijakan.png`, `59_customs_web_agen_pesan.png`, `60_customs_web_data_explorer.png`.
+- Cek dari Control Center (bukan hanya Customs): `run_all.py` → login Control Center → jalankan S6 tanpa proxy → klik Customs → web app → Setujui SHP-002 & Tahan SHP-001 → pesan `customs_release` → SmartPort `yard_agent` → GlobalCargo `delivery_plan` → ImportExport; KPI Control Center `human_decisions` 2, `released` 1, `on_hold` 1. Semua test (`python -m pytest tests`, server jalan, setelah digabung dengan `main` terbaru) → **106 passed**; evaluasi 27 run identik.
 
 *Hasil cek (ekosistem dijalankan dari branch ini)*
 - `python -m pytest tests/test_algorithms.py -v` → 12 passed. `python -m pytest tests -v` (server jalan) → **25 passed** (18 lama + 7 baru di `tests/test_customs.py`).
@@ -504,3 +513,4 @@ merge dan memastikan layer AIS + peta street/satelit tetap jalan dua-duanya.
 | 01/12/2026 | Kak Syakira (Control Center) | To-do bagian 8: slide 26 jadi "18 passed", angka slide dicek terhadap `results/`, catatan untuk PIC SmartPort |
 | 01/12/2026 | Mas Iko (Customs) | Revisi Customs: centang tugas & isi catatan revisi (3.4 no. 6), role tunggal Customs Officer, penjelasan AI, permintaan dokumen A2A, cek keputusan, KPI petugas, test baru (22 passed) |
 | 01/12/2026 | Mas Iko (Customs) | Tahap lanjutan Customs: web app petugas :8005/ui, cek silang 3 sumber, counterfactual, tenggat ETA kapal, belajar dari petugas; 25 passed, evaluasi tidak berubah |
+| 01/12/2026 | Mas Iko (Customs) | Satu tampilan Customs: :8505 (tautan Control Center) langsung membuka web app, tambah Aturan Kebijakan / Agen & Pesan / Data Explorer, status skenario Control Center; 106 passed setelah merge main, evaluasi tidak berubah |

@@ -172,7 +172,7 @@ Setiap dashboard memiliki **login/role simulasi**, **modul bisnis**, **data expl
 | ⚓ SmartPort | :8502 | Gantt dermaga + garis "sekarang", riwayat & perbandingan versi rencana, optimizer MIP what-if, negosiasi, yard & ketersediaan kontainer |
 | 🚚 GlobalCargo | :8503 | Status pengiriman, Gantt truk, graf jalan (ruas ditutup/macet), rute Dijkstra, armada/kontrak/job |
 | 📦 ImportExport | :8504 | KPI dari XML, kesiapan dokumen (aturan R1–R7), analisis dokumen NLP, confusion matrix, kontrak & PIB, raw XML + hasil mapping |
-| 🛃 Customs | :8505 | **Antrian petugas (Setujui/Tahan/Tolak)** dengan rekomendasi & penjelasan AI, deklarasi, model risiko + what-if, aturan kebijakan, audit hash-chain |
+| 🛃 Customs | :8505 | Web app **Meja Petugas** (dibuka langsung dari Control Center): antrian Setujui/Tahan/Tolak dengan penjelasan AI, cek silang 3 sumber, counterfactual, tenggat kapal, belajar dari petugas, model risiko + what-if, aturan kebijakan, agen & pesan A2A, data explorer, audit hash-chain |
 
 | | |
 |---|---|
@@ -245,7 +245,7 @@ $$\text{s.t.}\quad \sum_{b,t} x_{vbt}=1\ \ \forall v;\qquad \sum_{v}\sum_{t'\,:\
 * **Cek keputusan:** Tahan/Tolak wajib alasan; Setujui jalur MERAH wajib catatan + konfirmasi tambahan (HTTP 422 bila tidak). Setiap keputusan masuk audit hash-chain bersama rekomendasi AI saat itu (*mengikuti* / *override* AI).
 * **Permintaan dokumen (A2A):** bila dokumen kurang (lartas tanpa izin, konsistensi < 0,90), `verification_agent` mengirim `REQUEST document_request` ke ImportExport tanpa skor risiko. Hanya saat petugas manusia bertugas (auto_officer OFF), sehingga 27 run evaluasi tidak berubah.
 * **Agentik lintas perusahaan (read-only, rekomendasi saja):** (A) `verification_agent` mencocokkan deklarasi dengan dokumen asli hasil NLP ImportExport dan manifest OceanLine per field; (B) analisis *counterfactual* menjelaskan perubahan minimal yang mengubah jalur dan mengirim langkah perbaikan ke ImportExport; (E) tenggat keputusan dihitung dari ETA kapal OceanLine; (F) sistem mempelajari koreksi petugas dan mengusulkan ambang aturan baru yang hanya berlaku setelah disetujui Customs Officer (diaudit, kembali ke default saat reset).
-* **Web app petugas** (`:8005/ui`) memakai API yang sama dengan dashboard Streamlit; semua keputusan tetap lewat endpoint petugas.
+* **Satu tampilan petugas:** web app (disajikan server Customs di `:8005/ui`) ditampilkan langsung di `:8505`, jadi tautan dari Control Center membuka tampilan yang sama; bilah atas menampilkan status skenario Control Center. Semua keputusan tetap lewat endpoint petugas.
 
 ### 4.6 Negosiasi & reasoning lintas perusahaan
 1. **Berth negotiation (SmartPort ↔ OceanLine) — alternating offers dengan konsesi berbasis waktu.**
