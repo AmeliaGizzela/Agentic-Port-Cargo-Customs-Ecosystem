@@ -208,7 +208,10 @@ python run_all.py --open
 - **Isolation Forest** (unsupervised) + **policy rules P1–P9** (jalur MERAH/KUNING/HIJAU).
 - Evaluasi 3.000 deklarasi historis: **ROC-AUC 0,927**, recall flag 89,7%, precision jalur merah 98,4%.
 - **AI hanya merekomendasikan jalur + penjelasan.** Rilis/tahan/tolak hanya lewat endpoint petugas dengan role
-  *Customs Officer/Supervisor*; role lain → **HTTP 403**.
+  *Customs Officer*; role lain → **HTTP 403**.
+- Di antrian petugas tiap deklarasi punya penjelasan (skor anomali, aturan P1–P9 yang terpicu, nilai % harga
+  referensi) dan waktu tunggu vs target jalur. Tahan/Tolak wajib alasan; Setujui MERAH wajib catatan + konfirmasi.
+  Audit mencatat apakah petugas **mengikuti atau mengoreksi** AI.
 - Mode `auto_officer` = proxy manusia tersimulasi untuk evaluasi, dicatat eksplisit `is_simulated_human=1`.
 
 ### Slide 14 — Negosiasi & mediasi
@@ -316,7 +319,7 @@ python run_all.py --open
 | 5 | Tab **🧠 Jejak Keputusan** | Buka satu keputusan SmartPort: yang dilihat agen → pertimbangan (perbandingan biaya opsi) → keputusan. Tunjukkan filter "Hanya yang butuh keputusan manusia ✋". | 1 mnt |
 | 6 | SmartPort (8502) → **🗓️ Jadwal Dermaga**, bandingkan versi jadwal v2 vs v3. Lalu GlobalCargo (8503) → **🚚 Jadwal Truk**. | "V002 masuk lebih awal ke B1, V003 tidak perlu menunggu, V001 dapat crane tambahan dan tidak telat berangkat. Truk otomatis dijadwal ulang." | 1,5 mnt |
 | 7 | Control Center → **📈 KPI & Evaluasi** | Bandingkan S1 collaborative vs static (biaya 314,6 vs 346,6 jt; telat berangkat 0 vs 2). Bila waktu cukup, jalankan S1 Static secara live. | 1 mnt |
-| 8 | **Human-in-the-loop:** tab Skenario → matikan **"Keputusan Bea Cukai otomatis (mode uji)"** → jalankan **S0**. Buka Customs (8505) → **✋ Antrian Petugas**. | Tunjukkan SHP-006 **MERAH** beserta penjelasan AI (nilai 29% dari referensi, anomali 97%) → pilih **Tahan**. Setujui deklarasi HIJAU (mis. SHP-002) → "Keputusan petugas memicu rilis → yard_agent → replanning truk." | 2 mnt |
+| 8 | **Human-in-the-loop:** tab Skenario → matikan **"Keputusan Bea Cukai otomatis (mode uji)"** → jalankan **S0**. Buka Customs (8505) → **✋ Antrian Petugas**. | Tunjukkan kartu SHP-006 **MERAH** beserta penjelasan AI (P3 + P4, nilai 29% dari referensi, anomali 97%). Klik **Tahan** tanpa catatan → sistem minta alasan; isi alasan → **Tahan**. Setujui SHP-002 (HIJAU) → "Keputusan petugas memicu rilis → yard_agent → replanning truk." Bila sempat: tab **🗂️ Riwayat Keputusan** (mengikuti/override AI) dan **🤖 Agen & Pesan** (REQUEST dokumen SHP-005 ke ImportExport). | 2 mnt |
 | 9 | Kembali ke **📈 KPI & Evaluasi** | Transisi ke slide hasil evaluasi 9 skenario × 3 strategi. | 30 dtk |
 
 **Opsional bila ditanya mediasi:** jalankan **S8** (collaborative) → tab Negosiasi memperlihatkan 3 ronde buntu →
@@ -401,9 +404,15 @@ fisik yang diketahui (gelombang, angin, arus). Ini keterbatasan yang kami akui: 
 lebih rendah.
 
 **Q: Bagaimana menjamin AI tidak merilis barang sendiri?**
-A: Endpoint keputusan petugas hanya menerima role *Customs Officer/Supervisor*; role lain mendapat HTTP 403. KPI
+A: Endpoint keputusan petugas hanya menerima role *Customs Officer*; role lain mendapat HTTP 403. KPI
 `released_without_human_approval` diukur dan bernilai 0 di semua 27 run. Saat evaluasi otomatis dipakai *proxy*
 petugas tersimulasi yang dicatat eksplisit `is_simulated_human=1`, sehingga bisa dibedakan dari keputusan manusia.
+
+**Q: Bagaimana kalau petugas tidak setuju dengan AI?**
+A: Petugas bebas memilih jalur final dan keputusan lain. Setiap keputusan dicatat di audit hash-chain bersama
+rekomendasi AI saat itu, ditandai *mengikuti AI* atau *override AI*; tab Riwayat Keputusan bisa difilter per jenis.
+Tahan/Tolak wajib alasan, dan menyetujui deklarasi MERAH wajib catatan hasil pemeriksaan + konfirmasi tambahan.
+Porsi keputusan yang mengikuti AI tampil sebagai KPI kecil di meja petugas (bukan bagian fungsi objektif J).
 
 **Q: Apa itu audit hash-chain?**
 A: Setiap entri audit menyimpan hash SHA-256 dari entri sebelumnya. Kalau ada entri lama yang diubah, rantai hash

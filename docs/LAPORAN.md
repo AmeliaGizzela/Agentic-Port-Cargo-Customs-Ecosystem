@@ -240,7 +240,10 @@ $$\text{s.t.}\quad \sum_{b,t} x_{vbt}=1\ \ \forall v;\qquad \sum_{v}\sum_{t'\,:\
 * **Isolation Forest** (n=300, contamination 0,08) pada fitur: log rasio nilai/referensi HS, risiko negara asal, skor importir, konsistensi dokumen, berat per kontainer, lartas tanpa izin.
 * **Policy rules P1–P9** (MERAH: lartas tanpa izin, nota intelijen, nilai < 35% referensi, anomali ≥97% + risiko; KUNING: anomali ≥85%, nilai < 60%, konsistensi < 0,9, tidak cocok manifest, lartas berizin).
 * Evaluasi pada 3.000 deklarasi historis: **ROC-AUC 0,927**, recall flag (K+M) **89,7%**, precision jalur merah **98,4%**.
-* **AI hanya merekomendasikan jalur + penjelasan.** Release/hold/tolak hanya melalui `POST /customs/api/officer/decisions` dengan role *Customs Officer/Supervisor* (role lain → HTTP 403). Mode `auto_officer` adalah **proxy manusia tersimulasi** untuk evaluasi KPI dan dicatat `is_simulated_human=1`.
+* **AI hanya merekomendasikan jalur + penjelasan.** Release/hold/tolak hanya melalui `POST /customs/api/officer/decisions` dengan role *Customs Officer* (role lain → HTTP 403). Mode `auto_officer` adalah **proxy manusia tersimulasi** untuk evaluasi KPI dan dicatat `is_simulated_human=1`.
+* **Penjelasan per deklarasi** di antrian petugas: skor anomali + persentil, aturan P1–P9 yang terpicu, nilai sebagai % harga referensi, dan satu kalimat alasan jalur. Waktu tunggu tiap deklarasi dibandingkan target jalur (HIJAU 0,5 j · KUNING 3 j · MERAH 8 j).
+* **Cek keputusan:** Tahan/Tolak wajib alasan; Setujui jalur MERAH wajib catatan + konfirmasi tambahan (HTTP 422 bila tidak). Setiap keputusan masuk audit hash-chain bersama rekomendasi AI saat itu (*mengikuti* / *override* AI).
+* **Permintaan dokumen (A2A):** bila dokumen kurang (lartas tanpa izin, konsistensi < 0,90), `verification_agent` mengirim `REQUEST document_request` ke ImportExport tanpa skor risiko. Hanya saat petugas manusia bertugas (auto_officer OFF), sehingga 27 run evaluasi tidak berubah.
 
 ### 4.6 Negosiasi & reasoning lintas perusahaan
 1. **Berth negotiation (SmartPort ↔ OceanLine) — alternating offers dengan konsesi berbasis waktu.**
