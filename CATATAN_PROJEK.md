@@ -130,14 +130,48 @@ SmartPort `sp-demo-key` · GlobalCargo `gc-demo-key` · ImportExport `ie-demo-ke
 | Role sekarang → jadi | Ecosystem Admin, Auditor → **Ecosystem Admin** |
 
 Tugas khusus:
-- [ ] **Tahap 1:** ubah role di `common/config.py` (semua perusahaan) + `login()` di `dashboards/ui_common.py`, merge duluan.
-- [ ] Hapus logika `admin = user["role"] == "Ecosystem Admin"` (baris ±27) dan `disabled=not admin` di tombol, karena role-nya tinggal satu.
-- [ ] `cc_get()` (baris ±33) langsung `.json()` tanpa cek status. Kalau server balas 4xx/5xx, error-nya tidak jelas. Samakan dengan `cc_post()`: cek `status_code` dan tampilkan pesan.
-- [ ] Tab Negosiasi memanggil langsung `smartport /api/negotiations` (baris ±232). Pastikan diizinkan `enterprises/smartport/governance.json`, atau ganti lewat endpoint shared.
-- [ ] Pastikan kolom "U_i (peran)" di tab Arsitektur (baris ±376) ikut menampilkan role tunggal.
-- [ ] Jadi **koordinator tes komunikasi** (bagian 3.5) dan yang menjalankan `python -m pytest tests -v` terakhir.
+- [x] **Tahap 1:** ubah role di `common/config.py` (semua perusahaan) + `login()` di `dashboards/ui_common.py`, merge duluan. _(selesai di branch `revisi/control-center`, tinggal di-merge)_
+- [x] Hapus logika `admin = user["role"] == "Ecosystem Admin"` (baris ±27) dan `disabled=not admin` di tombol, karena role-nya tinggal satu.
+- [x] `cc_get()` (baris ±33) langsung `.json()` tanpa cek status. Kalau server balas 4xx/5xx, error-nya tidak jelas. Samakan dengan `cc_post()`: cek `status_code` dan tampilkan pesan.
+- [x] Tab Negosiasi memanggil langsung `smartport /api/negotiations` (baris ±232). Pastikan diizinkan `enterprises/smartport/governance.json`, atau ganti lewat endpoint shared.
+- [x] Pastikan kolom "U_i (peran)" di tab Arsitektur (baris ±376) ikut menampilkan role tunggal.
+- [ ] Jadi **koordinator tes komunikasi** (bagian 3.5) dan yang menjalankan `python -m pytest tests -v` terakhir. _(pra-cek di branch ini sudah lulus, lihat di bawah; tes final menunggu semua branch revisi di-merge)_
 
-**Catatan revisi:** _(isi)_
+**Catatan revisi** (branch `revisi/control-center`, 01/12/2026):
+
+*Tahap 1 – role tunggal (file bersama)*
+- `common/config.py`: satu role per perusahaan (Fleet Operator, Port Planner, Logistics Manager, Trade Officer, Customs Officer) + `roles: ["Ecosystem Admin"]` untuk Control Center.
+- `dashboards/ui_common.py` `login()`: kalau role cuma satu, dropdown diganti field peran yang terkunci. Sesi lama dengan role yang sudah dihapus otomatis disesuaikan.
+
+*Dashboard `app_control_center.py`*
+- Logika `admin` dan `disabled=not admin` dihapus.
+- `cc_get()` dan `cc_post()` lewat satu helper `_cc_call()` yang cek status 4xx/5xx dan respons non-JSON, lalu tampilkan `Gagal memanggil control_center GET /path → kode: detail`.
+- Tombol Reset/Mulai hari/Injeksi hanya menampilkan toast kalau berhasil; Reset menyebut perusahaan yang gagal.
+- Tab Negosiasi: akses `smartport /api/negotiations` memang diizinkan (`access.negotiations = ["control_center"]`). Sekarang 401/403/server mati ditampilkan jelas (dulu disembunyikan `quiet=True`), plus info kalau belum ada negosiasi.
+- Tab Arsitektur: kolom U_i menampilkan role tunggal + keterangan role Control Center; pemilih Agent Card tidak crash kalau semua server mati.
+
+*API `control_center/server.py`*
+- Endpoint kendali (`/scenario/run`, `/sim/reset`, `POST /sim/config`, `/sim/start-day`, `/sim/wait-idle`, `/env/inject`, `/bus/config`, `/kpi/snapshot`) **wajib API key Control Center** (tanpa key → 401, perusahaan lain → 403). Sebelumnya siapa pun bisa menyalakan `auto_officer` Bea Cukai tanpa key.
+- `GET /trace` dan `GET /a2a/conversations` wajib key; perusahaan hanya melihat datanya sendiri (sama seperti `/a2a/messages`).
+- Validasi input (strategi, angka, boolean, format target event) → 422, bukan 500. `/scenario/run` pakai lock supaya tidak bisa jalan dobel.
+- Skenario langsung `FAILED` dengan pesan jelas kalau ada perusahaan yang gagal di-reset/dikonfigurasi; ada `warnings` kalau bus tidak idle.
+- `tests/test_integration.py` dan `simulation/run_evaluation.py` sekarang mengirim key Control Center. Test baru `test_control_center_control_endpoints_require_admin_key` → total **18 test**.
+
+*Dokumen*
+- Kolom role di bagian 5 dan `docs/LAPORAN.md` disesuaikan; angka test di LAPORAN & CATATAN_PRESENTASI jadi 18.
+- Urutan pesan S1 di README, CATATAN_PRESENTASI, dan tabel 3.5 dikoreksi: tidak ada pesan `ACCEPT` terpisah. Yang terjadi: `eta_update → PROPOSE → COUNTER_PROPOSE → CONFIRM`; ACCEPT SmartPort tercatat di log negosiasi.
+- Screenshot `docs/screenshots/01`–`09_cc_*.png` diganti.
+
+*Hasil cek (ekosistem dijalankan dari branch ini)*
+- `python -m pytest tests -v` → **18 passed**. 8 tab dashboard tanpa kotak error, log `logs/` bersih, S1 dari dashboard → J = 0,6314 (sama dengan hasil evaluasi).
+- Pra-cek alur 3.5 no. 1–8 lulus: negosiasi S1, mediasi S8 (3 ronde → MEDIATE C), Contract Net trucking, deklarasi SHP-003, HITL (Setujui SHP-002 → `customs_release` → `delivery_plan`), MCP `get_manifest` (GlobalCargo ditolak), trace dari 5 perusahaan.
+- 5 dashboard lain tetap bisa login dengan role tunggal dan semua tabnya tampil.
+
+*Perlu ditindaklanjuti PIC lain (efek Tahap 1 / temuan)*
+- **Customs (Mas Iko):** toggle auto_officer di `app_customs.py` masih hanya untuk "Supervisor", yang sekarang tidak ada lagi → pindahkan ke Customs Officer. `risk_agent` masih mengirim skor anomali + rule hits ke decision trace global, padahal `data_minimization` di governance Customs melarangnya → pertimbangkan `share=False` atau ringkas reasoning-nya.
+- **ImportExport (Adit):** `governance.json` masih menyebut persetujuan "Procurement Manager".
+- **SmartPort (Jovi):** `governance.json` SmartPort mewajibkan persetujuan Port Planner untuk rencana sandar yang memindahkan > 3 kapal, tetapi `publish()` di `enterprises/smartport/agents.py` (±baris 312) langsung menerbitkan rencana dan hanya memberi tanda `human_required`. Tegakkan (tahan rencana sampai disetujui) atau ubah kalimat di governance agar sesuai perilaku kode.
+- **Semua:** skrip/tool yang memanggil endpoint kendali Control Center sekarang wajib header `X-API-Key: cc-demo-key`.
 
 #### 2. 🚢 OceanLine — _(isi nama)_
 
@@ -229,7 +263,7 @@ Yang perlu diketahui PIC lain
 - Hasil evaluasi **tidak berubah** (J dan jumlah pesan 27 run sama dengan `results/evaluation_results.csv`).
 
 Test
-- `tests/test_importexport.py` (tanpa server) dan `tests/test_integration_importexport.py` (butuh `python run_all.py --no-dash`; mencakup Control Center ↔ ImportExport: registry, governance, KPI/schema mapping, event S2, MCP, persetujuan express, tender ulang). Total test sekarang **93** (17 lama + 76 baru), semua lulus.
+- `tests/test_importexport.py` (tanpa server) dan `tests/test_integration_importexport.py` (butuh `python run_all.py --no-dash`; mencakup Control Center ↔ ImportExport: registry, governance, KPI/schema mapping, event S2, MCP, persetujuan express, tender ulang). Total test sekarang **94** (18 lama + 76 baru), semua lulus.
 
 Belum dikerjakan: screenshot baru `docs/screenshots/4x_importexport_*.png` (tampilan tab berubah).
 
@@ -258,7 +292,7 @@ bertanggung jawab adalah dua PIC di kolom "Dicek oleh".
 
 | # | Alur | Cara memicu | Yang harus terlihat | Dicek oleh | ✓ |
 |---|---|---|---|---|---|
-| 1 | OceanLine → SmartPort (ETA → negosiasi sandar) | Skenario S1 | Pesan `ETA_UPDATE → PROPOSE → COUNTER_PROPOSE → ACCEPT → CONFIRM` di Control Center; jadwal dermaga berubah | OceanLine + Jovi | [ ] |
+| 1 | OceanLine → SmartPort (ETA → negosiasi sandar) | Skenario S1 | Pesan `eta_update (ALERT) → PROPOSE → COUNTER_PROPOSE → CONFIRM` di Control Center (ACCEPT SmartPort tercatat di log tab 🤝 Negosiasi, bukan pesan terpisah); jadwal dermaga berubah | OceanLine + Jovi | [ ] |
 | 2 | Negosiasi buntu → mediasi Control Center | Skenario S8 | 3 ronde buntu → `MEDIATION_REQUEST` → opsi C | Kak Syakira + Jovi | [ ] |
 | 3 | SmartPort → GlobalCargo (kontainer siap → truk) | Skenario S1 / S3 | `container_availability` → `delivery_plan`; jadwal truk berubah | Jovi + Amar | [ ] |
 | 4 | ImportExport ↔ GlobalCargo (Contract Net trucking) | Skenario S0 / S5 | CFP → PROPOSE → ACCEPT; kontrak muncul di dua dashboard | Adit + Amar | [ ] |
@@ -266,7 +300,7 @@ bertanggung jawab adalah dua PIC di kolom "Dicek oleh".
 | 6 | Customs → SmartPort → GlobalCargo (rilis → replanning truk) | S0 dengan mode otomatis OFF, lalu Setujui di Customs | Status rilis berubah, truk dijadwal ulang | Mas Iko + Jovi + Amar | [ ] |
 | 7 | Customs → OceanLine (MCP `get_manifest`) | Skenario S6 | Customs boleh, GlobalCargo ditolak `403` | Mas Iko + OceanLine | [ ] |
 | 8 | Semua → Control Center (KPI & trace) | Semua skenario | Tab KPI & Decision Trace terisi dari 5 perusahaan | Kak Syakira | [ ] |
-| 9 | Test otomatis | `python run_all.py --no-dash` lalu `python -m pytest tests -v` | Semua test lulus (sekarang 17) | Kak Syakira | [ ] |
+| 9 | Test otomatis | `python run_all.py --no-dash` lalu `python -m pytest tests -v` | Semua test lulus (sekarang 18) | Kak Syakira | [ ] |
 
 ### 3.6 Pembagian presentasi
 
@@ -326,14 +360,14 @@ ini otomatis nonaktif.
 
 ## 5. Peta sistem (6 server + 6 dashboard)
 
-| Sistem | API | Dashboard | AI / algoritma | File utama | Role login |
+| Sistem | API | Dashboard | AI / algoritma | File utama | Role login (tunggal) |
 |---|---|---|---|---|---|
-| 🌐 Control Center | :8000 | :8500 | Message bus A2A, mediator Nash bargaining, objektif J | `control_center/` | Ecosystem Admin, Auditor |
-| 🚢 OceanLine | :8001 | :8501 | Gradient Boosting prediksi ETA (+ layer AIS) | `enterprises/oceanline/eta_model.py`, `ais_feed.py` | Fleet Operator, Commercial Manager, Viewer |
-| ⚓ SmartPort | :8002 | :8502 | Mixed-Integer Programming (berth allocation) | `enterprises/smartport/berth_mip.py` | Port Planner, Yard Supervisor, Viewer |
-| 🚚 GlobalCargo | :8003 | :8503 | VRPTW + local search, Dijkstra | `enterprises/globalcargo/vrp.py` | Logistics Manager, Dispatcher, Viewer |
-| 📦 ImportExport | :8004 | :8504 | NLP dokumen (TF-IDF + LogReg) + rule engine | `enterprises/importexport/doc_nlp.py` | Trade Officer, Procurement Manager, Viewer |
-| 🛃 Customs | :8005 | :8505 | Isolation Forest + policy rules, human-in-the-loop | `enterprises/customs/risk_model.py` | Customs Officer, Risk Analyst, Supervisor |
+| 🌐 Control Center | :8000 | :8500 | Message bus A2A, mediator Nash bargaining, objektif J | `control_center/` | Ecosystem Admin |
+| 🚢 OceanLine | :8001 | :8501 | Gradient Boosting prediksi ETA (+ layer AIS) | `enterprises/oceanline/eta_model.py`, `ais_feed.py` | Fleet Operator |
+| ⚓ SmartPort | :8002 | :8502 | Mixed-Integer Programming (berth allocation) | `enterprises/smartport/berth_mip.py` | Port Planner |
+| 🚚 GlobalCargo | :8003 | :8503 | VRPTW + local search, Dijkstra | `enterprises/globalcargo/vrp.py` | Logistics Manager |
+| 📦 ImportExport | :8004 | :8504 | NLP dokumen (TF-IDF + LogReg) + rule engine | `enterprises/importexport/doc_nlp.py` | Trade Officer |
+| 🛃 Customs | :8005 | :8505 | Isolation Forest + policy rules, human-in-the-loop | `enterprises/customs/risk_model.py` | Customs Officer |
 
 Semua alamat di `http://127.0.0.1:<port>`. Dokumentasi API tiap server: `http://127.0.0.1:<port>/docs`.
 
@@ -408,9 +442,9 @@ merge dan memastikan layer AIS + peta street/satelit tetap jalan dua-duanya.
 - [ ] Jalankan ulang semua test setelah merge — _(PIC)_
 
 **Dokumen & slide**
-- [ ] Jumlah test sekarang **17** (12 unit + 5 integrasi; ada test AIS baru), tapi `LAPORAN.md`, `CATATAN_PRESENTASI.md`, dan slide masih menulis **"16 passed"**. Jalankan ulang test, update angkanya, dan ganti screenshot hasil test — _(PIC)_
+- [x] Jumlah test sekarang **18** (12 unit + 6 integrasi; ada test AIS & test endpoint Control Center). `LAPORAN.md`, `CATATAN_PRESENTASI.md`, dan slide 26 sudah diperbarui (branch `revisi/control-center`). Screenshot terminal "18 passed" untuk cadangan demo tetap diambil H-1 (lihat CATATAN_PRESENTASI bagian 2) — Kak Syakira
 - [ ] Kalau peta street/satelit di-merge, tambahkan screenshot baru OceanLine di `docs/screenshots/` — _(PIC)_
-- [ ] Cek ulang slide sesuai angka terbaru di `results/evaluation_summary.md` — _(PIC)_
+- [x] Cek ulang slide sesuai angka terbaru di `results/evaluation_summary.md` — semua angka di slide 3, 19, 24, 25, 28 dan kedua grafik (J per skenario, MAE ETA) cocok dengan `results/` & metrik model. Ditemukan & diperbaiki 1 salah ketik di `docs/LAPORAN.md` (S7 collaborative telat berangkat 2 → **1**) — Kak Syakira
 
 **Persiapan presentasi** (detail di `CATATAN_PRESENTASI.md` bagian 2)
 - [ ] Tentukan laptop untuk demo dan install semua dependency di sana (H-1) — _(PIC)_
@@ -457,3 +491,5 @@ merge dan memastikan layer AIS + peta street/satelit tetap jalan dua-duanya.
 | 01/12/2026 | _(isi)_ | Draft awal catatan projek dibuat |
 | 01/12/2026 | _(isi)_ | Tambah pembagian revisi per dashboard (bagian 3.1–3.6) |
 | 01/12/2026 | Adit | Isi catatan revisi ImportExport (bagian 3.4 nomor 5) |
+| 01/12/2026 | Kak Syakira (Control Center) | Revisi Control Center + Tahap 1 role tunggal: centang tugas & isi catatan revisi (3.4 no. 1), role di bagian 5, jumlah test 18, urutan pesan S1 di 3.5 |
+| 01/12/2026 | Kak Syakira (Control Center) | To-do bagian 8: slide 26 jadi "18 passed", angka slide dicek terhadap `results/`, catatan untuk PIC SmartPort |

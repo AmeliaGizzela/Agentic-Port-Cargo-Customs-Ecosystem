@@ -46,22 +46,22 @@ mengabaikan regulasi kepabeanan** (setiap release wajib diputuskan petugas manus
 
 | Perusahaan | Pengguna (U_i) | Tujuan lokal | KPI lokal | Utilitas lokal U_i |
 |---|---|---|---|---|
-| 🚢 **OceanLine Shipping** | Fleet Operator, Commercial Manager | Minim waktu tunggu & telat berangkat | jam tunggu, telat berangkat, biaya tunggu | −(biaya tunggu + penalti telat berangkat) |
-| ⚓ **SmartPort Terminal** | Port Planner, Yard Supervisor | Dermaga optimal, minim biaya crane & penalti kontrak | rata tunggu kapal, utilisasi dermaga, versi rencana | THC − biaya crane/gang − penalti kontrak |
-| 🚚 **GlobalCargo Logistics** | Logistics Manager, Dispatcher | Truk efisien, SLA terpenuhi | on-time rate, dwelling, truk dipakai | pendapatan trip + surcharge − biaya armada − SLA |
-| 📦 **ImportExport Corp** | Trade Officer, Procurement Manager | Barang tiba sebelum batas waktu produksi | dokumen lengkap, jam terlambat, denda | −(biaya trucking + express + denda produksi) |
-| 🛃 **Customs Authority** | Customs Officer, Risk Analyst, Supervisor | Kepatuhan tanpa menghambat arus barang | jalur H/K/M, deklarasi menunggu, rilis tanpa persetujuan (=0) | bea masuk − biaya proses − penalti risiko |
-| 🌐 **Global Control Center** | Ecosystem Admin, Auditor | Kinerja ekosistem | J, C, T, R, Q | — (koordinator/mediator) |
+| 🚢 **OceanLine Shipping** | Fleet Operator | Minim waktu tunggu & telat berangkat | jam tunggu, telat berangkat, biaya tunggu | −(biaya tunggu + penalti telat berangkat) |
+| ⚓ **SmartPort Terminal** | Port Planner | Dermaga optimal, minim biaya crane & penalti kontrak | rata tunggu kapal, utilisasi dermaga, versi rencana | THC − biaya crane/gang − penalti kontrak |
+| 🚚 **GlobalCargo Logistics** | Logistics Manager | Truk efisien, SLA terpenuhi | on-time rate, dwelling, truk dipakai | pendapatan trip + surcharge − biaya armada − SLA |
+| 📦 **ImportExport Corp** | Trade Officer | Barang tiba sebelum batas waktu produksi | dokumen lengkap, jam terlambat, denda | −(biaya trucking + express + denda produksi) |
+| 🛃 **Customs Authority** | Customs Officer | Kepatuhan tanpa menghambat arus barang | jalur H/K/M, deklarasi menunggu, rilis tanpa persetujuan (=0) | bea masuk − biaya proses − penalti risiko |
+| 🌐 **Global Control Center** | Ecosystem Admin | Kinerja ekosistem | J, C, T, R, Q | — (koordinator/mediator) |
 
 ### 1.4 Model enterprise E_i = (U_i, M_i, D_i, A_i, P_i, G_i)
 
 | E_i | U_i | M_i (modul) | D_i (data lokal) | A_i (agen) | P_i (protokol/API) | G_i (governance) |
 |---|---|---|---|---|---|---|
-| OceanLine | Fleet Operator, Commercial Mgr, Viewer | vessel tracking, prediksi ETA, manifest, negosiasi | **Document store JSON** di SQLite (`documents(collection, doc_id, body)`) | `eta_agent`, `negotiation_agent`, `manifest_agent` | REST **camelCase**, waktu **UTC "Z"**, knot/nm | manifest hanya ke Customs; utilitas internal tidak dibagi |
-| SmartPort | Port Planner, Yard Supervisor | berth scheduling, yard, release kontainer | **SQL relasional ternormalisasi** (`berth`, `vessel_call`, `berth_plan`, `container_batch`, `negotiation`) | `berth_planning_agent`, `yard_agent`, `operations_monitor_agent` | REST **snake_case**, waktu **lokal WIB** | gate-out hanya setelah RELEASED; >3 kapal pindah → Port Planner |
-| GlobalCargo | Logistics Mgr, Dispatcher | alokasi truk, rute, kontrak | **SQL PascalCase** (`Truck`, `RoadEdge`, `TransportJob`, `TripPlan`) | `fleet_planning_agent`, `route_agent`, `commercial_agent` | REST **envelope {Status, Data}**, **Unix epoch** | pelanggan hanya lihat pengirimannya; margin tidak dibagi |
-| ImportExport | Trade Officer, Procurement Mgr | PO, dokumen, deklarasi, kontrak angkut | **SQL berbahasa Indonesia** (`pesanan_pembelian`, `pengiriman`, `dokumen`, `pemberitahuan_impor`) | `document_agent`, `procurement_agent` | **XML**, tanggal **dd/mm/yyyy** | isi dokumen hanya ke Customs; SmartPort hanya status per kapal |
-| Customs | Customs Officer, Risk Analyst, Supervisor | verifikasi dokumen, risk review, keputusan petugas | **SQL + audit hash-chain** (`declarations`, `risk_assessments`, `officer_decisions`, `intel_alerts`) | `risk_agent`, `verification_agent` + **petugas manusia** | JSON **ISO-8601 +07:00**, API key ketat + RBAC `X-User-Role` | skor risiko & intelijen rahasia; **semua release oleh petugas** |
+| OceanLine | Fleet Operator | vessel tracking, prediksi ETA, manifest, negosiasi | **Document store JSON** di SQLite (`documents(collection, doc_id, body)`) | `eta_agent`, `negotiation_agent`, `manifest_agent` | REST **camelCase**, waktu **UTC "Z"**, knot/nm | manifest hanya ke Customs; utilitas internal tidak dibagi |
+| SmartPort | Port Planner | berth scheduling, yard, release kontainer | **SQL relasional ternormalisasi** (`berth`, `vessel_call`, `berth_plan`, `container_batch`, `negotiation`) | `berth_planning_agent`, `yard_agent`, `operations_monitor_agent` | REST **snake_case**, waktu **lokal WIB** | gate-out hanya setelah RELEASED; >3 kapal pindah → Port Planner |
+| GlobalCargo | Logistics Manager | alokasi truk, rute, kontrak | **SQL PascalCase** (`Truck`, `RoadEdge`, `TransportJob`, `TripPlan`) | `fleet_planning_agent`, `route_agent`, `commercial_agent` | REST **envelope {Status, Data}**, **Unix epoch** | pelanggan hanya lihat pengirimannya; margin tidak dibagi |
+| ImportExport | Trade Officer | PO, dokumen, deklarasi, kontrak angkut | **SQL berbahasa Indonesia** (`pesanan_pembelian`, `pengiriman`, `dokumen`, `pemberitahuan_impor`) | `document_agent`, `procurement_agent` | **XML**, tanggal **dd/mm/yyyy** | isi dokumen hanya ke Customs; SmartPort hanya status per kapal |
+| Customs | Customs Officer | verifikasi dokumen, risk review, keputusan petugas | **SQL + audit hash-chain** (`declarations`, `risk_assessments`, `officer_decisions`, `intel_alerts`) | `risk_agent`, `verification_agent` + **petugas manusia** | JSON **ISO-8601 +07:00**, API key ketat + RBAC `X-User-Role` | skor risiko & intelijen rahasia; **semua release oleh petugas** |
 
 Heterogenitas terjadi pada **≥ 5 dimensi**: model data, database/skema, format API (JSON/XML/envelope),
 konvensi penamaan & bahasa, representasi waktu/zona, serta kebijakan keputusan & otorisasi (lihat §2.3).
@@ -430,7 +430,7 @@ opsi C (objektif global terbaik) — mekanisme mediasi menjaga kualitas keputusa
 | **S6 · collaborative** | **308,9** | 0,50 | 6,61 | **100%** | **0** | 0 |
 | S7 · static | 875,6 | 2,25 | 9,27 | 65,2% | 275,1 | 2 |
 | S7 · local | 1.024,0 | 1,50 | 7,72 | 71,7% | 504,3 | 2 |
-| **S7 · collaborative** | **583,4** | **1,08** | 8,85 | 67,4% | **85,4** | 2 |
+| **S7 · collaborative** | **583,4** | **1,08** | 8,85 | 67,4% | **85,4** | **1** |
 
 **Interpretasi**
 * **Keputusan berubah secara terukur** saat lingkungan berubah: versi rencana dermaga/truk bertambah, kapal pindah dermaga, kontrak express dibuat — lihat tab *KPI & Evaluasi* dan *Decision Trace*.
@@ -443,7 +443,7 @@ opsi C (objektif global terbaik) — mekanisme mediasi menjaga kualitas keputusa
 
 ## 7. Testing & dokumentasi (10%)
 
-### 7.1 Pengujian otomatis (`python -m pytest tests -v` → **16 passed**)
+### 7.1 Pengujian otomatis (`python -m pytest tests -v` → **18 passed**: 12 unit + 6 integrasi)
 
 | Test | Yang diverifikasi |
 |---|---|
@@ -457,8 +457,10 @@ opsi C (objektif global terbaik) — mekanisme mediasi menjaga kualitas keputusa
 | `test_document_classifier_and_rules` | akurasi > 90%, ekstraksi, rule engine kelengkapan |
 | `test_customs_risk_flags_undervaluation` | AUC > 0,8, undervaluation & tanpa izin → MERAH |
 | `test_importexport_xml_mapping`, `test_globalcargo_envelope_mapping` | schema mapping |
+| `test_ais_parse_position_report` | parsing pesan posisi AIS (AISStream) |
 | `test_all_servers_healthy_and_publish_agent_cards` | 5 server + Agent Card |
 | `test_governance_blocks_unauthorized_access` | 403/401, tool MCP ditolak untuk pihak tak berwenang |
+| `test_control_center_control_endpoints_require_admin_key` | endpoint kendali simulasi Control Center wajib key Control Center (401/403), validasi input (422), decision trace terfilter per perusahaan |
 | `test_vessel_delay_triggers_negotiation_and_measurable_change` | negosiasi terjadi, keputusan berubah, J kolaboratif < static, semua pesan terkirim |
 | `test_deadlocked_negotiation_is_mediated_by_control_center` | negosiasi buntu (S8) dimediasi koordinator global |
 | `test_customs_requires_human_decision` | deklarasi menunggu petugas; role non-petugas ditolak; petugas dapat merilis |

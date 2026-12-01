@@ -22,10 +22,11 @@ import requests
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from common.config import RESULTS_DIR, api_url  # noqa: E402
+from common.config import API_KEYS, RESULTS_DIR, api_url  # noqa: E402
 from control_center.scenarios import SCENARIOS, STRATEGIES  # noqa: E402
 
 CC = api_url("control_center")
+CC_H = {"X-API-Key": API_KEYS["control_center"]}  # endpoint kendali simulasi butuh key Control Center
 METRICS = ["J_global_objective", "C_total_cost_jt", "T_time_h", "R_risk", "Q_on_time_rate", "avg_vessel_wait_h",
            "max_vessel_wait_h", "vessels_wait_gt_2h", "late_departures", "avg_container_dwell_h",
            "late_container_hours", "importer_penalty_jt", "vessel_cost_jt", "crane_cost_jt", "truck_cost_jt",
@@ -35,7 +36,7 @@ METRICS = ["J_global_objective", "C_total_cost_jt", "T_time_h", "R_risk", "Q_on_
 
 def run_one(scenario: str, strategy: str) -> dict:
     r = requests.post(f"{CC}/scenario/run", json={"scenario_id": scenario, "strategy": strategy,
-                                                  "auto_officer": True, "bus_delay_s": 0.0}, timeout=30)
+                                                  "auto_officer": True, "bus_delay_s": 0.0}, headers=CC_H, timeout=30)
     r.raise_for_status()
     t0 = time.time()
     while True:
