@@ -31,6 +31,14 @@ db = Database(ROOT / "control_center" / "runtime" / "control_center.db")
 H = {"X-API-Key": API_KEYS["control_center"]}
 STATE = {"strategy": "collaborative", "adaptive": True, "auto_officer": False, "sim_time_h": 0.0,
          "scenario": None, "run": None}
+# Perbandingan Local vs Global (satu skenario dijalankan dengan ketiga strategi). Disimpan terpisah dari STATE
+# agar /health dan /sim/config tetap ringan.
+COMPARE_ORDER = ["static", "local", "collaborative"]
+COMPARE: dict | None = None
+
+
+class EcosystemDown(RuntimeError):
+    """Satu atau lebih server perusahaan tidak aktif -> skenario tidak boleh dilaporkan DONE."""
 
 
 # ---------------------------------------------------------------- coordinator
@@ -93,6 +101,8 @@ class Coordinator:
 
 coordinator = Coordinator()
 bus = MessageBus(db, coordinator.handle)
+db.script("""CREATE TABLE IF NOT EXISTS comparisons(compare_id TEXT PRIMARY KEY, scenario TEXT, started_at TEXT,
+  finished_at TEXT, status TEXT, result TEXT);""")
 
 app = FastAPI(title="🌐 Global Agentic Control Center API",
               description="Message bus A2A, registry, decision trace, environment & scenario control, KPI ekosistem.")
@@ -300,9 +310,31 @@ def reset_all() -> dict:
     return out
 
 
+def busy() -> bool:
+    return (STATE.get("run") or {}).get("status") == "RUNNING" or (COMPARE or {}).get("status") == "RUNNING"
+
+
+def enterprises_down() -> list[str]:
+    down = []
+    for eid in ENTERPRISES:
+        try:
+            if requests.get(f"{api_url(eid)}/health", timeout=5).status_code != 200:
+                down.append(eid)
+        except Exception:
+            down.append(eid)
+    return down
+
+
+def require_ecosystem_up() -> None:
+    down = enterprises_down()
+    if down:
+        raise EcosystemDown(f"Server perusahaan tidak aktif: {', '.join(down)}. Skenario dibatalkan agar KPI tidak "
+                            f"menyesatkan. Periksa logs/api_<nama>.log lalu jalankan ulang run_all.py.")
+
+
 @app.post("/sim/reset")
 def sim_reset():
-    if STATE.get("run") and STATE["run"].get("status") == "RUNNING":
+    if busy():
         raise HTTPException(409, "Skenario sedang berjalan")
     bus.run_id = "manual"
     return reset_all()
@@ -337,8 +369,11 @@ def run_scenario(sid: str, strategy: str, auto_officer: bool, bus_delay: float, 
     sc = SCENARIOS[sid]
     run = STATE["run"]
     try:
+        require_ecosystem_up()
         bus.run_id = run_id
-        reset_all()
+        failed = {eid: r["error"] for eid, r in reset_all().items() if isinstance(r, dict) and "error" in r}
+        if failed:
+            raise EcosystemDown(f"Reset gagal di: {', '.join(failed)}. Skenario dibatalkan.")
         bus.delay_s = bus_delay
         STATE.update({"strategy": strategy, "adaptive": True, "auto_officer": auto_officer, "scenario": sid})
         broadcast_config({"strategy": strategy, "adaptive": True, "auto_officer": auto_officer, "sim_time_h": 0.0})
@@ -358,14 +393,18 @@ def run_scenario(sid: str, strategy: str, auto_officer: bool, bus_delay: float, 
             inject(ev["type"], ev["target"], ev["payload"], at=ev["at"])
             bus.wait_idle()
         final = take_snapshot("after_events")
+        if final.get("errors"):
+            raise EcosystemDown(f"KPI tidak lengkap, server tidak merespons: {', '.join(final['errors'])}.")
         run["after"] = final["ecosystem"]
         run["utilities"] = final["local_utilities"]
+        run["local_kpi"] = final.get("local_kpi", {})
+        run["berth_plan"] = final.get("berth_plan", [])
         run["messages"] = db.scalar("SELECT COUNT(*) FROM messages WHERE run_id=?", (run_id,))
         run["status"] = "DONE"
     except Exception as exc:
         import traceback
         run["status"] = "FAILED"
-        run["error"] = f"{exc}\n{traceback.format_exc()[-1200:]}"
+        run["error"] = str(exc) if isinstance(exc, EcosystemDown) else f"{exc}\n{traceback.format_exc()[-1200:]}"
     finally:
         run["finished_at"] = datetime.now().isoformat(timespec="seconds")
         db.execute("INSERT OR REPLACE INTO scenario_runs VALUES (?,?,?,?,?,?,?,?)", (
@@ -383,8 +422,11 @@ def scenario_run(body: dict):
     sid = body.get("scenario_id", "S1_vessel_delay")
     if sid not in SCENARIOS:
         raise HTTPException(404, "skenario tidak dikenal")
-    if STATE.get("run") and STATE["run"].get("status") == "RUNNING":
+    if busy():
         raise HTTPException(409, "Skenario lain sedang berjalan")
+    down = enterprises_down()
+    if down:
+        raise HTTPException(503, f"Server perusahaan tidak aktif: {', '.join(down)}. Jalankan ulang run_all.py.")
     run_id = f"RUN-{datetime.now().strftime('%H%M%S')}-{uuid.uuid4().hex[:4]}"
     STATE["run"] = {"run_id": run_id, "scenario": sid, "strategy": body.get("strategy", "collaborative"),
                     "status": "RUNNING", "started_at": datetime.now().isoformat(timespec="seconds"), "step": "reset"}
@@ -397,6 +439,64 @@ def scenario_run(body: dict):
 @app.get("/scenario/status")
 def scenario_status():
     return {"run": STATE.get("run"), "pending": bus.pending(), "sim_time_h": STATE["sim_time_h"]}
+
+
+def run_compare(sid: str, bus_delay: float, compare: dict) -> None:
+    """Jalankan skenario yang sama dengan static -> local -> collaborative (berurutan, hasil akhir = collaborative).
+
+    Mode evaluasi: proxy petugas Bea Cukai tersimulasi aktif agar ketiga strategi dibandingkan pada kondisi yang sama;
+    keputusannya tetap dicatat sebagai keputusan manusia tersimulasi (AI tidak menyetujui).
+    """
+    try:
+        for strategy in COMPARE_ORDER:
+            compare["current"] = strategy
+            run_id = f"{compare['compare_id']}-{strategy[:3].upper()}"
+            STATE["run"] = {"run_id": run_id, "scenario": sid, "strategy": strategy, "status": "RUNNING",
+                            "started_at": datetime.now().isoformat(timespec="seconds"), "step": "reset",
+                            "compare_id": compare["compare_id"]}
+            run_scenario(sid, strategy, True, bus_delay, run_id)
+            run = STATE["run"]
+            compare["results"][strategy] = run
+            if run["status"] != "DONE":
+                raise EcosystemDown(f"Strategi {strategy} gagal: {run.get('error', '')[:600]}")
+        compare["status"] = "DONE"
+    except Exception as exc:
+        compare["status"] = "FAILED"
+        compare["error"] = str(exc)
+    finally:
+        compare["current"] = None
+        compare["finished_at"] = datetime.now().isoformat(timespec="seconds")
+        db.execute("INSERT OR REPLACE INTO comparisons VALUES (?,?,?,?,?,?)", (
+            compare["compare_id"], sid, compare["started_at"], compare["finished_at"], compare["status"],
+            json.dumps(compare, default=str)))
+
+
+@app.post("/scenario/compare")
+def scenario_compare(body: dict):
+    global COMPARE
+    sid = body.get("scenario_id", "S1_vessel_delay")
+    if sid not in SCENARIOS:
+        raise HTTPException(404, "skenario tidak dikenal")
+    if busy():
+        raise HTTPException(409, "Skenario lain sedang berjalan")
+    down = enterprises_down()
+    if down:
+        raise HTTPException(503, f"Server perusahaan tidak aktif: {', '.join(down)}. Jalankan ulang run_all.py.")
+    COMPARE = {"compare_id": f"CMP-{datetime.now().strftime('%H%M%S')}-{uuid.uuid4().hex[:4]}", "scenario": sid,
+               "status": "RUNNING", "current": COMPARE_ORDER[0], "strategies": COMPARE_ORDER, "results": {},
+               "started_at": datetime.now().isoformat(timespec="seconds")}
+    threading.Thread(target=run_compare, daemon=True,
+                     args=(sid, float(body.get("bus_delay_s", 0.0)), COMPARE)).start()
+    return {k: v for k, v in COMPARE.items() if k != "results"}
+
+
+@app.get("/scenario/compare")
+def scenario_compare_status():
+    """Perbandingan terakhir (dari memori; jika server baru dinyalakan ulang, dari database)."""
+    if COMPARE is not None:
+        return {"compare": COMPARE}
+    row = db.one("SELECT result FROM comparisons WHERE status='DONE' ORDER BY started_at DESC LIMIT 1")
+    return {"compare": json.loads(row["result"]) if row else None}
 
 
 @app.get("/scenario/runs")

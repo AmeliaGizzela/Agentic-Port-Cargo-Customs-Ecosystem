@@ -13,15 +13,13 @@ from common import timeutil as tu  # noqa: E402
 
 EID = "oceanline"
 ui.setup(EID)
-user = ui.login(EID)
-ui.header(EID, user)
-if not user:
-    st.info("Silakan masuk melalui panel kiri (login simulasi).")
-    st.stop()
+ui.sidebar(EID)
+ui.header(EID)
+ui.scenario_banner(EID)
 refresh = ui.auto_refresh_toggle("rf_ol")
 
-tabs = st.tabs(["📊 Ringkasan", "🗺️ Pelacakan Kapal", "🤖 Prediksi ETA (ML)", "🤝 Negosiasi Sandar", "📄 Manifest",
-                "🧠 Agen & Pesan", "🗂️ Data Explorer", "🔒 Audit & Governance"])
+tabs = st.tabs(["📊 Ringkasan", "⚖️ Local vs Global", "🗺️ Pelacakan Kapal", "🤖 Prediksi ETA (ML)",
+                "🤝 Negosiasi Sandar", "📄 Manifest", "🛠️ Teknis"])
 
 
 @st.fragment(run_every=refresh)
@@ -54,6 +52,9 @@ with tabs[0]:
     overview()
 
 with tabs[1]:
+    ui.local_vs_global_panel(EID)
+
+with tabs[2]:
     v = ui.get(EID, "/api/v1/vessels")
     if v:
         df = pd.DataFrame([{"Kapal": x["vesselId"], "Nama": x["name"], "lat": x["livePosition"]["lat"],
@@ -86,7 +87,7 @@ with tabs[1]:
         st.plotly_chart(fig, width="stretch")
         st.caption(f"Posisi diproyeksikan dari ETA & kecepatan rencana pada waktu simulasi {v['simTimeUtc']}.")
 
-with tabs[2]:
+with tabs[3]:
     m = ui.get(EID, "/api/v1/model", as_eid="control_center")
     if m:
         c = st.columns(4)
@@ -117,7 +118,7 @@ with tabs[2]:
                                     "ETA prediksi (UTC)": p["predictedEtaUtc"], "Alasan": p["reason"]}
                                    for p in preds["predictions"]]), hide_index=True, width="stretch")
 
-with tabs[3]:
+with tabs[4]:
     n = ui.get(EID, "/api/v1/negotiations", as_eid="control_center")
     if n and n["negotiations"]:
         for neg in n["negotiations"][::-1]:
@@ -136,27 +137,17 @@ with tabs[3]:
         st.markdown("#### Jendela sandar diterima dari SmartPort")
         st.dataframe(pd.DataFrame(bw["berthWindows"]), hide_index=True, width="stretch")
 
-with tabs[4]:
+with tabs[5]:
     mf = ui.get(EID, "/api/v1/manifests", as_eid="customs")
     if mf:
         st.dataframe(pd.DataFrame(mf["manifests"]), hide_index=True, width="stretch")
         st.caption("Manifest (BC 1.1) hanya boleh diakses Customs Authority — tampilan ini memakai kunci Customs "
                    "untuk demonstrasi kebijakan akses.")
 
-with tabs[5]:
-    ui.agents_panel(EID)
-    st.markdown("#### Pesan A2A yang melibatkan OceanLine")
-    ui.messages_panel(EID)
-
 with tabs[6]:
-    ui.explorer(EID, {"Kapal (vessels)": ("/api/v1/vessels", "json"),
-                      "Shared fleet ETA": ("/api/v1/shared/fleetEta", "json"),
-                      "Prediksi ETA": ("/api/v1/etaPredictions", "json"),
-                      "Negosiasi": ("/api/v1/negotiations", "json"),
-                      "KPI lokal": ("/api/v1/shared/kpi", "json"),
-                      "Agent card (A2A)": ("/.well-known/agent-card.json", "json")})
-
-with tabs[7]:
-    ui.governance_panel(EID)
-    st.divider()
-    ui.audit_panel(EID)
+    ui.technical_tab(EID, {"Kapal (vessels)": ("/api/v1/vessels", "json"),
+                           "Shared fleet ETA": ("/api/v1/shared/fleetEta", "json"),
+                           "Prediksi ETA": ("/api/v1/etaPredictions", "json"),
+                           "Negosiasi": ("/api/v1/negotiations", "json"),
+                           "KPI lokal": ("/api/v1/shared/kpi", "json"),
+                           "Agent card (A2A)": ("/.well-known/agent-card.json", "json")})

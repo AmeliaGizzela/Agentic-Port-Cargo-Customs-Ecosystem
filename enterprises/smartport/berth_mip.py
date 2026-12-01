@@ -82,10 +82,16 @@ def cost_terms(v: dict, b: dict, start: float, proc: float, now_h: float, mode: 
     contract = max(0.0, wait - 2.0) * COSTS["berth_contract_penalty_jt_per_h"]
     moved = bool(prev and prev["berth_id"] != b["berth_id"])
     stability = (COSTS["replan_disruption_jt"] if moved else 0.0) + (0.2 * abs(start - prev["start_h"]) if prev else 0.0)
+    # Opsi kebijakan (default mati): kapal dengan dokumen belum lengkap mengalah sepenuhnya kepada kapal yang dokumennya
+    # lengkap -> penalti telat berangkatnya juga diperkecil, sehingga ia dijadwalkan ulang setelah kapal lain
+    # (sesuai contoh output Case Study 10: V002 "penjadwalan ulang & review dokumen", V003 tetap B2 11:00).
+    yields = bool(policy.get("pending_doc_yields_berth")) and v.get("doc_status") == "INCOMPLETE"
+    late_factor = doc_factor if yields else 1.0
     if mode == "local":
         total = contract * doc_factor + crane
     else:  # global / ekosistem
-        total = wait * wait_rate * doc_factor + late_dep * COSTS["late_departure_jt_per_h"] + crane + stability
+        total = (wait * wait_rate * doc_factor + late_dep * COSTS["late_departure_jt_per_h"] * late_factor + crane
+                 + stability)
     return {"total": total, "wait": wait, "late_dep": late_dep, "crane": crane, "contract": contract,
             "moved": moved, "wait_cost": wait * wait_rate}
 

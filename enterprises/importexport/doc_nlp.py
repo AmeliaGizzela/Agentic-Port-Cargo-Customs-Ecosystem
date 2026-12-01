@@ -12,6 +12,7 @@ from pathlib import Path
 
 import joblib
 import pandas as pd
+import sklearn
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import accuracy_score, classification_report, confusion_matrix
@@ -30,11 +31,19 @@ class DocClassifier:
         self.metrics: dict = {}
 
     def load_or_train(self) -> "DocClassifier":
+        """Muat model tersimpan; latih ulang bila versi scikit-learn berbeda atau model gagal dimuat."""
         if self.path.exists() and self.metrics_path.exists():
-            self.pipe = joblib.load(self.path)
-            self.metrics = json.loads(self.metrics_path.read_text(encoding="utf-8"))
-        else:
-            self.train()
+            try:
+                metrics = json.loads(self.metrics_path.read_text(encoding="utf-8"))
+                if metrics.get("sklearn_version") != sklearn.__version__:
+                    raise ValueError(f"dibuat dengan scikit-learn {metrics.get('sklearn_version', '?')}, "
+                                     f"terpasang {sklearn.__version__}")
+                self.pipe = joblib.load(self.path)
+                self.metrics = metrics
+                return self
+            except Exception as exc:
+                print(f"[importexport] model dokumen tersimpan tidak dipakai ({exc}); melatih ulang...", flush=True)
+        self.train()
         return self
 
     def train(self) -> dict:
@@ -50,7 +59,8 @@ class DocClassifier:
                         "n_test": int(len(Xte)), "accuracy": round(float(accuracy_score(yte, pred)), 4),
                         "labels": DOC_TYPES,
                         "confusion_matrix": confusion_matrix(yte, pred, labels=DOC_TYPES).tolist(),
-                        "report": classification_report(yte, pred, output_dict=True, zero_division=0)}
+                        "report": classification_report(yte, pred, output_dict=True, zero_division=0),
+                        "sklearn_version": sklearn.__version__}
         joblib.dump(self.pipe, self.path)
         self.metrics_path.write_text(json.dumps(self.metrics, indent=2), encoding="utf-8")
         return self.metrics

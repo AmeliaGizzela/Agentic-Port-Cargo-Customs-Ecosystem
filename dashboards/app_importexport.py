@@ -14,15 +14,13 @@ from common import schema_mapping as sm  # noqa: E402
 
 EID = "importexport"
 ui.setup(EID)
-user = ui.login(EID)
-ui.header(EID, user)
-if not user:
-    st.info("Silakan masuk melalui panel kiri (login simulasi).")
-    st.stop()
+ui.sidebar(EID)
+ui.header(EID)
+ui.scenario_banner(EID)
 refresh = ui.auto_refresh_toggle("rf_ie")
 
-tabs = st.tabs(["📊 Ringkasan", "📑 Pengiriman & Kesiapan Dokumen", "🔎 Analisis Dokumen (NLP)", "🧠 Model NLP",
-                "🤝 Kontrak Angkutan", "🤖 Agen & Pesan", "🗂️ Data Explorer (XML)", "🔒 Audit & Governance"])
+tabs = st.tabs(["📊 Ringkasan", "⚖️ Local vs Global", "📑 Pengiriman & Kesiapan Dokumen", "🔎 Analisis Dokumen (NLP)",
+                "🧠 Model NLP", "🤝 Kontrak Angkutan", "🛠️ Teknis"])
 
 
 def xml(path):
@@ -53,6 +51,9 @@ with tabs[0]:
     overview()
 
 with tabs[1]:
+    ui.local_vs_global_panel(EID)
+
+with tabs[2]:
     _, ready = xml("/api/xml/kesiapan")
     if ready:
         df = pd.DataFrame([{"Pengiriman": r["id_pengiriman"], "Status": r["status"], "Skor": r["skor"],
@@ -78,7 +79,7 @@ with tabs[1]:
         if docs:
             st.dataframe(pd.DataFrame(docs), hide_index=True, width="stretch")
 
-with tabs[2]:
+with tabs[3]:
     st.markdown("Tempel teks dokumen perdagangan untuk diklasifikasi (TF-IDF + Logistic Regression) & diekstrak (regex).")
     sample = ("COMMERCIAL INVOICE\nInvoice No: INV-0451-001\nSeller / Exporter: Shenzhen Microtech Co., Ltd\n"
               "Buyer / Consignee: PT ImportExport Corp\nHS Code: 8542.31\nQuantity: 120,000 pcs\n"
@@ -94,7 +95,7 @@ with tabs[2]:
             with st.expander("Respons XML mentah"):
                 st.code(res, language="xml")
 
-with tabs[3]:
+with tabs[4]:
     _, rows = xml("/api/xml/model")
     if rows:
         m = rows[0]
@@ -108,7 +109,7 @@ with tabs[3]:
         rep = json.loads(m["report"])
         st.dataframe(pd.DataFrame({k: v for k, v in rep.items() if isinstance(v, dict)}).T.round(3), width="stretch")
 
-with tabs[4]:
+with tabs[5]:
     _, kt = xml("/api/xml/kontrak")
     if kt:
         st.dataframe(pd.DataFrame(kt), hide_index=True, width="stretch")
@@ -119,22 +120,15 @@ with tabs[4]:
         st.markdown("**Pemberitahuan Impor (PIB) yang diajukan ke Customs**")
         st.dataframe(pd.DataFrame(pib), hide_index=True, width="stretch")
 
-with tabs[5]:
-    ui.agents_panel(EID)
-    st.markdown("#### Pesan A2A yang melibatkan ImportExport")
-    ui.messages_panel(EID)
-
-with tabs[6]:
-    ui.explorer(EID, {"Pesanan pembelian": ("/api/xml/pesanan", "xml"), "Pengiriman": ("/api/xml/pengiriman", "xml"),
-                      "Kesiapan dokumen": ("/api/xml/kesiapan", "xml"), "Kontrak angkutan": ("/api/xml/kontrak", "xml"),
-                      "Status pengiriman (shared)": ("/api/xml/shared/status-pengiriman", "xml"),
-                      "KPI (shared)": ("/api/xml/kpi", "xml")})
+def schema_mapping_view():
     st.markdown("**Hasil schema mapping (XML → model kanonik ekosistem)**")
     raw = ui.get(EID, "/api/xml/shared/status-pengiriman", xml=True)
     if raw:
         st.dataframe(pd.DataFrame(sm.importexport_status(raw)), hide_index=True, width="stretch")
 
-with tabs[7]:
-    ui.governance_panel(EID)
-    st.divider()
-    ui.audit_panel(EID)
+
+with tabs[6]:
+    ui.technical_tab(EID, {"Pesanan pembelian": ("/api/xml/pesanan", "xml"), "Pengiriman": ("/api/xml/pengiriman", "xml"),
+                           "Kesiapan dokumen": ("/api/xml/kesiapan", "xml"), "Kontrak angkutan": ("/api/xml/kontrak", "xml"),
+                           "Status pengiriman (shared)": ("/api/xml/shared/status-pengiriman", "xml"),
+                           "KPI (shared)": ("/api/xml/kpi", "xml")}, extra=schema_mapping_view)

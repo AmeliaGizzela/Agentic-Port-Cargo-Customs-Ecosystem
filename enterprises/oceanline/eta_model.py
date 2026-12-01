@@ -12,6 +12,7 @@ from pathlib import Path
 import joblib
 import numpy as np
 import pandas as pd
+import sklearn
 from sklearn.ensemble import GradientBoostingRegressor
 from sklearn.linear_model import LinearRegression
 from sklearn.metrics import mean_absolute_error, r2_score
@@ -30,11 +31,20 @@ class EtaModel:
         self.metrics: dict = {}
 
     def load_or_train(self) -> "EtaModel":
+        """Muat model tersimpan; latih ulang bila belum ada, dibuat dengan scikit-learn versi lain, atau gagal dimuat
+        (pickle scikit-learn tidak kompatibel antar-versi dan dapat membuat server crash saat start)."""
         if self.model_path.exists() and self.metrics_path.exists():
-            self.model = joblib.load(self.model_path)
-            self.metrics = json.loads(self.metrics_path.read_text(encoding="utf-8"))
-        else:
-            self.train()
+            try:
+                metrics = json.loads(self.metrics_path.read_text(encoding="utf-8"))
+                if metrics.get("sklearn_version") != sklearn.__version__:
+                    raise ValueError(f"dibuat dengan scikit-learn {metrics.get('sklearn_version', '?')}, "
+                                     f"terpasang {sklearn.__version__}")
+                self.model = joblib.load(self.model_path)
+                self.metrics = metrics
+                return self
+            except Exception as exc:
+                print(f"[oceanline] model ETA tersimpan tidak dipakai ({exc}); melatih ulang...", flush=True)
+        self.train()
         return self
 
     def train(self) -> dict:
@@ -60,6 +70,7 @@ class EtaModel:
             "baseline_schedule_mae_h": round(float(mean_absolute_error(yte, np.zeros(len(yte)))), 3),
             "linear_regression_mae_h": round(float(mean_absolute_error(yte, lin.predict(Xte))), 3),
             "feature_importance": {f: round(float(v), 4) for f, v in zip(FEATURES, gbr.feature_importances_)},
+            "sklearn_version": sklearn.__version__,
         }
         joblib.dump(gbr, self.model_path)
         joblib.dump(self.q_models, self.model_path.with_name("eta_quantiles.joblib"))

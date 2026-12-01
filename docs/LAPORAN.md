@@ -162,17 +162,22 @@ dipakai untuk menalar, keputusan dicatat ke **audit lokal hash-chain** dan dilap
 
 ## 3. UI/UX tiap perusahaan (15%)
 
-Setiap dashboard memiliki **login/role simulasi**, **modul bisnis**, **data explorer** (respons native + tabel),
-**status agen** (state, beliefs, keputusan terakhir), **feed pesan A2A** miliknya, serta **audit & governance**.
+Dashboard **tidak memakai login atau pilihan role** karena tampilannya sama untuk semua pengguna. Sidebar setiap
+dashboard berisi navigasi ke keenam dashboard, dan dashboard perusahaan menampilkan skenario serta strategi yang
+sedang aktif. Setiap dashboard perusahaan memiliki **modul bisnis**, tab **⚖️ Local vs Global** (keputusan AI
+perusahaan itu sendiri vs hasil kolaborasi ekosistem), dan satu tab **🛠️ Teknis** yang berisi status agen & pesan
+A2A, data explorer (respons native + tabel), serta audit & governance.
 
 | Dashboard | URL | Modul utama |
 |---|---|---|
-| 🌐 Control Center | :8500 | Ekosistem (J/C/T/R/Q, utilitas U_i), Skenario & injeksi event, Komunikasi agen (diagram sekuens + matriks aliran), Negosiasi, Decision trace, KPI & evaluasi, Data kanonik & schema mapping, Arsitektur & registry |
+| 🌐 Control Center | :8500 | **Local vs Global** (satu skenario dijalankan dengan 3 strategi: KPI berdampingan, perubahan utilitas tiap perusahaan, jadwal sandar Local vs Global), Jalankan skenario & injeksi event, Ekosistem (J/C/T/R/Q, utilitas U_i, tabel output agen format studi kasus), Komunikasi agen, Negosiasi, Decision trace, Evaluasi semua skenario, Teknis (data kanonik & schema mapping, arsitektur & registry) |
 | 🚢 OceanLine | :8501 | Ringkasan armada, peta kapal, prediksi ETA (metrik, feature importance, what-if), negosiasi sandar, manifest |
-| ⚓ SmartPort | :8502 | Gantt dermaga + garis "sekarang", riwayat & perbandingan versi rencana, optimizer MIP what-if, negosiasi, yard & ketersediaan kontainer |
+| ⚓ SmartPort | :8502 | Tabel **data input & output agen** (format studi kasus), Gantt dermaga + garis "sekarang", riwayat & perbandingan versi rencana, optimizer MIP what-if, negosiasi, yard & ketersediaan kontainer |
 | 🚚 GlobalCargo | :8503 | Status pengiriman, Gantt truk, graf jalan (ruas ditutup/macet), rute Dijkstra, armada/kontrak/job |
 | 📦 ImportExport | :8504 | KPI dari XML, kesiapan dokumen (aturan R1–R7), analisis dokumen NLP, confusion matrix, kontrak & PIB, raw XML + hasil mapping |
 | 🛃 Customs | :8505 | **Antrian petugas (Setujui/Tahan/Tolak)** dengan rekomendasi & penjelasan AI, deklarasi, model risiko + what-if, aturan kebijakan, audit hash-chain |
+
+Catatan: sebagian screenshot di bawah diambil sebelum login/role dihapus dan tab Local vs Global ditambahkan.
 
 | | |
 |---|---|
@@ -219,7 +224,7 @@ $$\text{s.t.}\quad \sum_{b,t} x_{vbt}=1\ \ \forall v;\qquad \sum_{v}\sum_{t'\,:\
 
 * $x_{vbt}=1$ jika kapal $v$ mulai sandar di dermaga $b$ slot $t$; hanya dibuat bila **LOA ≤ panjang** dan **draft ≤ kedalaman**, $t \ge$ ETA dan $t \ge$ sekarang; kapal yang sudah sandar **dibekukan**.
 * $p_{vbt}$ = durasi sandar dari **integrasi profil produktivitas crane** (crane rusak → durasi bertambah).
-* **Biaya global (ekosistem):** tunggu kapal (Rp12 jt/j, Rp6 jt/j bila diberi tahu ≥6 jam — *just-in-time arrival*), penalti telat berangkat (Rp10 jt/j), biaya crane (lembur malam ×1,5), biaya stabilitas rencana; kapal dengan dokumen *pending* berbobot 0,15.
+* **Biaya global (ekosistem):** tunggu kapal (Rp12 jt/j, Rp6 jt/j bila diberi tahu ≥6 jam — *just-in-time arrival*), penalti telat berangkat (Rp10 jt/j), biaya crane (lembur malam ×1,5), biaya stabilitas rencana; kapal dengan dokumen *pending* berbobot 0,15. Kebijakan `pending_doc_yields_berth = true` (governance SmartPort) membuat bobot itu juga berlaku untuk penalti telat berangkatnya, sehingga kapal yang muatannya belum bisa diproses Bea Cukai **mengalah** kepada kapal yang dokumennya lengkap dan dijadwal ulang (dermaga tidak dipakai untuk muatan yang hanya akan menumpuk di yard).
 * **Biaya lokal (SmartPort saja):** penalti kontrak (tunggu > 2 jam) + biaya crane — tanpa memikirkan biaya pelayaran.
 * **Statis:** tidak ada re-optimasi; urutan & dermaga tetap, mulai = max(ETA baru, dermaga kosong) (FCFS).
 
@@ -240,7 +245,7 @@ $$\text{s.t.}\quad \sum_{b,t} x_{vbt}=1\ \ \forall v;\qquad \sum_{v}\sum_{t'\,:\
 * **Isolation Forest** (n=300, contamination 0,08) pada fitur: log rasio nilai/referensi HS, risiko negara asal, skor importir, konsistensi dokumen, berat per kontainer, lartas tanpa izin.
 * **Policy rules P1–P9** (MERAH: lartas tanpa izin, nota intelijen, nilai < 35% referensi, anomali ≥97% + risiko; KUNING: anomali ≥85%, nilai < 60%, konsistensi < 0,9, tidak cocok manifest, lartas berizin).
 * Evaluasi pada 3.000 deklarasi historis: **ROC-AUC 0,927**, recall flag (K+M) **89,7%**, precision jalur merah **98,4%**.
-* **AI hanya merekomendasikan jalur + penjelasan.** Release/hold/tolak hanya melalui `POST /customs/api/officer/decisions` dengan role *Customs Officer/Supervisor* (role lain → HTTP 403). Mode `auto_officer` adalah **proxy manusia tersimulasi** untuk evaluasi KPI dan dicatat `is_simulated_human=1`.
+* **AI hanya merekomendasikan jalur + penjelasan.** Release/hold/tolak hanya melalui `POST /customs/api/officer/decisions` dengan role *Customs Officer/Supervisor* (role lain → HTTP 403); dashboard Customs selalu mengirim role *Customs Officer* karena tidak ada pilihan role di UI. Mode `auto_officer` adalah **proxy manusia tersimulasi** untuk evaluasi KPI dan dicatat `is_simulated_human=1`.
 
 ### 4.6 Negosiasi & reasoning lintas perusahaan
 1. **Berth negotiation (SmartPort ↔ OceanLine) — alternating offers dengan konsesi berbasis waktu.**
@@ -249,10 +254,15 @@ $$\text{s.t.}\quad \sum_{b,t} x_{vbt}=1\ \ \forall v;\qquad \sum_{v}\sum_{t'\,:\
 2. **Mediasi global (Control Center):** bila buntu sampai ronde K, mediator meminta utilitas secara privat dan memilih opsi **Nash bargaining** $\arg\max (U_{SP}-d_{SP})(U_{OL}-d_{OL})$, atau utilitarian bila tidak ada opsi di atas reservasi.
 3. **Contract Net Protocol (ImportExport ↔ GlobalCargo):** CFP trucking standar → PROPOSE harga → ACCEPT; **CFP express** bila rencana pengiriman melewati batas waktu PO — ImportExport menerima bila denda yang dihindari ≥ 1,2 × surcharge.
 
-**Contoh nyata (S1):** SmartPort `PROPOSE A` (U_SP=1778,75) → OceanLine `COUNTER_PROPOSE C` (U_OL: A=−37,7; C=−15,0) →
-SmartPort menolak di ronde 1 (aspirasi = 1778,75) tetapi **berkonsesi di ronde 2** (aspirasi turun 20 jt; U_SP(C)=1763,25)
-→ `ACCEPT C` → `CONFIRM`. Opsi C juga memiliki **objektif global terbaik** (209,6 vs 217,0) — kesepakatan lokal selaras
-dengan kecerdasan ekosistem.
+**Contoh nyata (S1), dua negosiasi:**
+1. *00:00, status dokumen V002 INCOMPLETE* → V002 dijadwal ulang sehingga jendela sandar kapal OceanLine berubah.
+   SmartPort `PROPOSE A` (U_SP=1757,75; objektif global 189,3) → OceanLine `COUNTER_PROPOSE C` → SmartPort menolak
+   (U_SP(C)=1743,5 di bawah aspirasinya) → ronde 2 SmartPort `PROPOSE B` (U_SP=1756,0; objektif 191,1) → OceanLine
+   `ACCEPT B`. Kesepakatan ini sedikit di bawah optimum global (191,1 vs 189,3) karena utilitas OceanLine ikut
+   dihormati — inilah harga otonomi perusahaan dalam kondisi normal.
+2. *01:00, V001 terlambat ±4 jam* → SmartPort `PROPOSE C` (+1 mobile crane & gang lembur di B1, U_SP=1763,25) →
+   OceanLine `ACCEPT C` di ronde 1 → `CONFIRM`. Opsi C sekaligus memiliki **objektif global terbaik** (210,5 vs 212,6
+   dan 232,6) — kesepakatan lokal selaras dengan kecerdasan ekosistem.
 
 ### 4.7 Model matematika global
 $$\min_{x\in\mathcal F} J = \alpha\frac{C}{C_{ref}} + \beta\frac{T}{T_{ref}} + \gamma\frac{R}{R_{ref}} - \delta Q,\qquad (\alpha,\beta,\gamma,\delta)=(0{,}4;\ 0{,}3;\ 0{,}2;\ 0{,}1)$$
@@ -292,21 +302,25 @@ Dermaga: B1 (350 m, draft 14,5 m, 3 crane), B2 (300 m, 13,0 m, 3 crane), B3 (220
 
 ### 5.3 Output agen
 
-**Kondisi normal (rencana v2, MIP global):**
+**Kondisi normal (rencana v2, MIP global + negosiasi opsi B, kebijakan `pending_doc_yields_berth`):**
 
 | Kapal | Rekomendasi agen | Status |
 |---|---|---|
 | V001 | Dermaga B1, 08:00–14:30 | Scheduled |
-| V002 | Slot tentatif B2 09:00–13:30 + review dokumen SHP-003 | **Pending** |
-| V003 | Dermaga B2, 13:30–18:30 (tunggu 2,5 j; lebih murah daripada V002 menunggu 7 j dan telat berangkat) | Scheduled |
+| V002 | Penjadwalan ulang & review dokumen SHP-003 (slot sementara B2 16:00–20:30) | **Pending** |
+| V003 | Dermaga B2, 11:00–16:00 (tunggu 0 j) | Scheduled |
 | V004 / V005 / V006 | B3 06:00 / B1 14:30 / B3 16:00 | Scheduled |
+
+Tiga baris pertama sama dengan contoh output Case Study 10. Sebelum status dokumen V002 diketahui (rencana v1),
+V002 sempat mendapat B2 09:00 dan V003 menunggu hingga 13:30; begitu ImportExport melaporkan dokumen belum lengkap,
+SmartPort menjadwal ulang V002 agar dermaga dipakai kapal yang muatannya siap diproses.
 
 **Setelah V001 terlambat 4 jam (strategi kolaboratif, hasil negosiasi opsi C, rencana v3):**
 
 | Kapal | Rekomendasi agen | Perubahan |
 |---|---|---|
-| V002 | B1 09:00–12:30 (masuk lebih awal ke slot kosong V001) | B2 → B1 |
-| V003 | B2 11:00–16:00, **tunggu 0 j** | 13:30 → 11:00 |
+| V002 | B1 09:00–12:30 (memakai slot B1 yang kosong karena V001 terlambat; dokumen tetap Pending) | B2 16:00 → B1 09:00 |
+| V003 | B2 11:00–16:00, **tunggu 0 j** | tetap |
 | V001 | B1 12:30–17:30 dengan +1 mobile crane, tunggu 0,5 j, tanpa telat berangkat | 08:00 → 12:30 |
 | V004 / V005 | B2 06:00 / B2 16:00 | dermaga disesuaikan |
 
@@ -403,40 +417,50 @@ kontainer sudah dirilis, ImportExport mengirim `CFP express_request` (terlihat d
 
 | Skenario | static | local | **collaborative** | perbaikan vs static | perbaikan vs local |
 |---|---|---|---|---|---|
-| S0 normal | 0,575 | 0,894 | **0,575** | 0% | 35,6% |
-| S1 kapal terlambat | 0,687 | 0,835 | **0,631** | 8,1% | 24,4% |
-| S2 dokumen | 0,475 | 0,717 | **0,475** | 0% | 33,8% |
-| S3 crane rusak | 0,848 | 1,001 | **0,706** | 16,8% | 29,5% |
-| S4 banjir | 0,752 | 0,883 | **0,698** | 7,1% | 20,9% |
-| S5 truk berkurang | 0,976 | 0,915 | **0,696** | 28,6% | 23,9% |
-| S6 intelijen BC | 1,008 | 0,875 | **0,649** | 35,6% | 25,9% |
-| S7 gabungan | 1,486 | 1,601 | **1,041** | 29,9% | 34,9% |
-| S8 negosiasi alot (mediasi) | 0,687 | 0,835 | **0,631** | 8,1% | 24,4% |
+| S0 normal | **0,654** | 0,894 | 0,662 | −1,3% | 25,9% |
+| S1 kapal terlambat | 0,774 | 0,835 | **0,631** | 18,5% | 24,4% |
+| S2 dokumen | 0,554 | 0,717 | **0,490** | 11,5% | 31,7% |
+| S3 crane rusak | 0,939 | 1,001 | **0,873** | 7,0% | 12,8% |
+| S4 banjir | 0,829 | 0,883 | **0,783** | 5,5% | 11,3% |
+| S5 truk berkurang | 0,892 | 0,915 | **0,793** | 11,1% | 13,4% |
+| S6 intelijen BC | 1,032 | 0,875 | **0,673** | 34,8% | 23,1% |
+| S7 gabungan | 1,528 | 1,601 | **1,041** | 31,9% | 34,9% |
+| S8 negosiasi alot (mediasi) | 0,774 | 0,835 | **0,631** | 18,5% | 24,4% |
 
-Rata-rata pada skenario gangguan (S1, S3–S7): kolaboratif **21% lebih baik dari static**; pada semua 9 skenario
-**28,1% lebih baik dari local**. Pada S8 negosiasi buntu 3 ronde lalu dimediasi Control Center dan tetap menghasilkan
-opsi C (objektif global terbaik) — mekanisme mediasi menjaga kualitas keputusan ekosistem walau agen lokal keras kepala.
+Rata-rata pada skenario gangguan (S1, S3–S7): kolaboratif **18,1% lebih baik dari static**; pada semua 9 skenario
+**22,4% lebih baik dari local**. Satu-satunya pengecualian adalah S0 (normal): kolaboratif 1,3% di bawah static
+karena negosiasi penjadwalan ulang V002 menyepakati opsi B yang juga memperhitungkan utilitas OceanLine, sedangkan
+static langsung memakai optimum MIP tanpa bernegosiasi. Pada S8 negosiasi buntu 3 ronde lalu dimediasi Control
+Center dan tetap menghasilkan opsi C (objektif global terbaik) — mekanisme mediasi menjaga kualitas keputusan
+ekosistem walau agen lokal keras kepala.
+
+*Catatan kebijakan:* sejak `pending_doc_yields_berth` diaktifkan, J kondisi normal naik dari 0,575 menjadi 0,654–0,662
+karena V002 kini menunggu di laut hingga dermaga kosong. Model biaya belum memberi biaya untuk kontainer yang
+menumpuk di yard menunggu dokumen, sehingga manfaat kebijakan ini (dermaga dan yard tidak terpakai untuk muatan
+yang belum dapat diproses) belum tercermin dalam J.
 
 **Detail KPI terpilih:**
 
 | Skenario · strategi | Biaya C (jt) | Tunggu kapal (j) | Dwelling (j) | Tepat waktu | Denda importir (jt) | Telat berangkat |
 |---|---|---|---|---|---|---|
-| S1 · static | 346,6 | 1,17 | 5,58 | 100% | 0 | 2 |
+| S0 · static | 352,7 | 1,25 | 4,25 | 100% | 0 | 1 |
+| S0 · collaborative | 356,6 | 1,25 | 4,35 | 100% | 0 | 1 |
+| S1 · static | 400,0 | 1,92 | 5,31 | 100% | 0 | 3 |
 | S1 · local | 378,2 | 0,58 | 9,01 | 89,1% | 44,2 | 1 |
 | **S1 · collaborative** | **314,6** | **0,42** | 5,94 | **100%** | **0** | **0** |
-| S5 · static | 470,6 | 0,50 | 9,42 | 82,6% | 149,2 | 0 |
-| **S5 · collaborative** | **314,8** | 0,50 | **7,79** | **100%** | **0** | 0 |
-| S6 · static | 587,8 | 0,50 | 5,90 | 89,1% | 281,5 | 0 |
-| **S6 · collaborative** | **308,9** | 0,50 | 6,61 | **100%** | **0** | 0 |
-| S7 · static | 875,6 | 2,25 | 9,27 | 65,2% | 275,1 | 2 |
+| S5 · static | 408,8 | 1,25 | 8,65 | 82,6% | 35,9 | 1 |
+| **S5 · collaborative** | **372,8** | 1,25 | **7,63** | **100%** | **0** | 1 |
+| S6 · static | 614,7 | 1,25 | 4,94 | 93,5% | 258,2 | 1 |
+| **S6 · collaborative** | **358,2** | 1,25 | **4,62** | **100%** | **0** | 1 |
+| S7 · static | 894,0 | 3,00 | 9,05 | 65,2% | 239,5 | 3 |
 | S7 · local | 1.024,0 | 1,50 | 7,72 | 71,7% | 504,3 | 2 |
-| **S7 · collaborative** | **583,4** | **1,08** | 8,85 | 67,4% | **85,4** | 2 |
+| **S7 · collaborative** | **583,4** | **1,08** | 8,85 | 67,4% | **85,4** | **1** |
 
 **Interpretasi**
-* **Keputusan berubah secara terukur** saat lingkungan berubah: versi rencana dermaga/truk bertambah, kapal pindah dermaga, kontrak express dibuat — lihat tab *KPI & Evaluasi* dan *Decision Trace*.
+* **Keputusan berubah secara terukur** saat lingkungan berubah: versi rencana dermaga/truk bertambah, kapal pindah dermaga, kontrak express dibuat — lihat tab *⚖️ Local vs Global*, *Evaluasi Semua Skenario*, dan *Decision Trace*.
 * **Local intelligence tidak cukup:** bahkan pada kondisi normal, objektif egois SmartPort (menghindari lembur) dan GlobalCargo (tanpa bobot prioritas importir) menaikkan denda importir (Rp75,7 jt di S0).
-* **Static rapuh terhadap gangguan hilir:** pada S6 (hold Bea Cukai) urutan truk yang beku menyebabkan denda Rp281,5 jt; kolaboratif menjadwal ulang sehingga denda 0.
-* **Trade-off jujur:** dwelling kolaboratif kadang sedikit lebih tinggi daripada static (S1: 5,94 vs 5,58 j) karena VRP memprioritaskan batas waktu produksi; pada S7 rasio tepat-waktu local lebih tinggi tetapi denda tertimbangnya 6× lebih besar.
+* **Static rapuh terhadap gangguan hilir:** pada S6 (hold Bea Cukai) urutan truk yang beku menyebabkan denda Rp258,2 jt; kolaboratif menjadwal ulang sehingga denda 0.
+* **Trade-off jujur:** dwelling kolaboratif kadang sedikit lebih tinggi daripada static (S1: 5,94 vs 5,31 j) karena VRP memprioritaskan batas waktu produksi; pada S7 rasio tepat-waktu local lebih tinggi tetapi denda tertimbangnya 6× lebih besar; pada S0 negosiasi yang menghormati utilitas OceanLine membuat J kolaboratif 1,3% di atas static.
 * **Kepatuhan:** `released_without_human_approval = 0` di seluruh 27 run.
 
 ---
@@ -472,13 +496,15 @@ Lihat `README.md` §1: install dependensi, generate data, `python run_all.py --o
 atau *Terminal → Run Task*. Konfigurasi tersedia di `.vscode/launch.json`, `tasks.json`, `settings.json`.
 
 ### 7.3 Skrip demo presentasi (±10 menit)
-1. Buka 6 browser/tab (8500–8505) → tunjukkan bahwa tiap perusahaan punya UI, server, dan format data sendiri (tab *Data Explorer*, terutama XML ImportExport).
-2. Control Center → S1 Collaborative, jeda 0,4 dtk → amati diagram sekuens secara live.
-3. Tab Negosiasi → jelaskan A → counter C → konsesi; tab Decision Trace → penalaran MIP & utilitas.
-4. Dashboard SmartPort → bandingkan versi rencana v2 vs v3; GlobalCargo → replanning truk.
-5. Jalankan S1 Static → bandingkan KPI (perubahan keputusan terukur).
-6. Matikan proxy petugas → jalankan S0 → Customs: putuskan deklarasi MERAH (SHP-006) dengan penjelasan AI.
-7. Tutup dengan tab KPI & Evaluasi (9 skenario × 3 strategi).
+1. Control Center → tab **⚖️ Local vs Global** → S1 → *Bandingkan 3 strategi*: tunjukkan J Local vs Global, siapa
+   yang mengalah (SmartPort, GlobalCargo) dan siapa yang diuntungkan (OceanLine, ImportExport), serta jadwal sandar.
+2. Buka dashboard SmartPort (navigasi sidebar) → tab *Local vs Global* (MIP lokal vs hasil kolaborasi) dan tabel
+   data input/output agen di *Ringkasan*; tunjukkan tab *Teknis* → *Data Explorer* tiap perusahaan (terutama XML ImportExport).
+3. Control Center → tab *Jalankan Skenario* → S1 *Global Ecosystem Intelligence*, jeda 0,4 dtk → amati diagram
+   sekuens secara live.
+4. Tab Negosiasi → jelaskan A → counter C → konsesi; tab Decision Trace → penalaran MIP & utilitas.
+5. Proxy petugas mati secara default → jalankan S0 → Customs: putuskan deklarasi MERAH (SHP-006) dengan penjelasan AI.
+6. Tutup dengan tab *Evaluasi Semua Skenario* (9 skenario × 3 strategi).
 
 ---
 

@@ -13,15 +13,13 @@ from common import timeutil as tu  # noqa: E402
 
 EID = "globalcargo"
 ui.setup(EID)
-user = ui.login(EID)
-ui.header(EID, user)
-if not user:
-    st.info("Silakan masuk melalui panel kiri (login simulasi).")
-    st.stop()
+ui.sidebar(EID)
+ui.header(EID)
+ui.scenario_banner(EID)
 refresh = ui.auto_refresh_toggle("rf_gc")
 
-tabs = st.tabs(["📊 Ringkasan", "🚚 Jadwal Truk (VRPTW)", "🛣️ Jaringan Jalan", "📑 Job & Kontrak",
-                "🧠 Agen & Pesan", "🗂️ Data Explorer", "🔒 Audit & Governance"])
+tabs = st.tabs(["📊 Ringkasan", "⚖️ Local vs Global", "🚚 Jadwal Truk (VRPTW)", "🛣️ Jaringan Jalan",
+                "📑 Job & Kontrak", "🛠️ Teknis"])
 
 
 def data(path):
@@ -59,6 +57,9 @@ with tabs[0]:
     overview()
 
 with tabs[1]:
+    ui.local_vs_global_panel(EID)
+
+with tabs[2]:
     tp = data("/gc/v2/TripPlan")
     if tp and tp["Trips"]:
         df = pd.DataFrame(tp["Trips"])
@@ -85,7 +86,7 @@ with tabs[1]:
 - Fungsi tujuan kolaboratif: Σ bobot prioritas importir × keterlambatan shipment + SLA + lembur + kongesti yard (dwelling).
 - Fungsi tujuan lokal: hanya biaya GlobalCargo (SLA kecil, lembur, jumlah truk).""")
 
-with tabs[2]:
+with tabs[3]:
     rn = data("/gc/v2/RoadNetwork")
     if rn:
         nodes = {n["NodeId"]: n for n in rn["Nodes"]}
@@ -115,7 +116,7 @@ with tabs[2]:
         if r:
             st.info(f"Dijkstra: {r['Minutes']:.0f} menit via {' → '.join(r['Path'])}")
 
-with tabs[3]:
+with tabs[4]:
     jb = data("/gc/v2/Jobs")
     ct = data("/gc/v2/Contracts")
     fl = data("/gc/v2/Fleet")
@@ -131,18 +132,10 @@ with tabs[3]:
         st.markdown("**Job transport (1 kontainer = 1 job)**")
         st.dataframe(pd.DataFrame(jb["Jobs"]), hide_index=True, width="stretch", height=300)
 
-with tabs[4]:
-    ui.agents_panel(EID)
-    st.markdown("#### Pesan A2A yang melibatkan GlobalCargo")
-    ui.messages_panel(EID)
-
 with tabs[5]:
-    ui.explorer(EID, {"Fleet": ("/gc/v2/Fleet", "json"), "Jobs": ("/gc/v2/Jobs", "json"),
-                      "TripPlan": ("/gc/v2/TripPlan", "json"), "RoadNetwork": ("/gc/v2/RoadNetwork", "json"),
-                      "Contracts": ("/gc/v2/Contracts", "json"), "DeliveryStatus (shared)": ("/gc/v2/Shared/DeliveryStatus", "json"),
-                      "Kpi (shared)": ("/gc/v2/Shared/Kpi", "json"), "Agent card (A2A)": ("/.well-known/agent-card.json", "json")})
-
-with tabs[6]:
-    ui.governance_panel(EID)
-    st.divider()
-    ui.audit_panel(EID)
+    ui.technical_tab(EID, {"Fleet": ("/gc/v2/Fleet", "json"), "Jobs": ("/gc/v2/Jobs", "json"),
+                           "TripPlan": ("/gc/v2/TripPlan", "json"), "RoadNetwork": ("/gc/v2/RoadNetwork", "json"),
+                           "Contracts": ("/gc/v2/Contracts", "json"),
+                           "DeliveryStatus (shared)": ("/gc/v2/Shared/DeliveryStatus", "json"),
+                           "Kpi (shared)": ("/gc/v2/Shared/Kpi", "json"),
+                           "Agent card (A2A)": ("/.well-known/agent-card.json", "json")})

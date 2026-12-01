@@ -25,7 +25,7 @@ sendiri** (`enterprises/<id>/governance.json`), dan agen-agen yang berkomunikasi
 
 ## 1. Menjalankan di VS Code (Windows / macOS / Linux)
 
-1. Install **Python 3.11+** (diuji di Python 3.14) dan VS Code + ekstensi *Python*.
+1. Install **Python 3.10+** (diuji di Python 3.10 dan 3.14) dan VS Code + ekstensi *Python*.
 2. `File → Open Folder…` → pilih folder `agentic_port_ecosystem`.
 3. Buka terminal VS Code (`Ctrl+``), lalu:
 
@@ -49,18 +49,30 @@ Alternatif: menu **Run and Debug** (`F5`) → pilih *"Ekosistem lengkap (run_all
 
 ## 2. Demo cepat (±5 menit)
 
-1. Buka **Control Center** http://127.0.0.1:8500 → *Masuk* (role **Ecosystem Admin**).
-2. Tab **🎬 Skenario & Lingkungan** → pilih **S1 – Cuaca buruk: V001 terlambat ±4 jam**, strategi **Collaborative**,
-   jeda pesan 0,4 dtk → **Reset & jalankan skenario**.
+Tidak ada login atau pilihan role: tampilan setiap dashboard sama untuk semua pengguna. Navigasi ke 6 dashboard
+ada di sidebar.
+
+1. Buka **Control Center** http://127.0.0.1:8500 → tab **⚖️ Local vs Global** → pilih
+   **S1 – Cuaca buruk: V001 terlambat ±4 jam** → **Bandingkan 3 strategi** (±1 menit). Hasilnya: objektif ekosistem J,
+   KPI berdampingan, perubahan utilitas tiap perusahaan (siapa yang mengalah demi ekosistem), dan jadwal sandar
+   *Local Enterprise Intelligence* vs *Global Ecosystem Intelligence*.
+2. Tab **🎬 Jalankan Skenario** → skenario S1, strategi **Global Ecosystem Intelligence**, jeda pesan 0,4 dtk →
+   **Reset & jalankan skenario**.
 3. Tab **💬 Komunikasi Agen** (aktifkan *Auto-refresh*): lihat diagram sekuens pesan
    `ETA_UPDATE → PROPOSE → COUNTER_PROPOSE → ACCEPT → CONFIRM → container_availability → delivery_plan`.
 4. Tab **🤝 Negosiasi**: SmartPort menawarkan opsi A, OceanLine membalas dengan opsi C (+1 mobile crane),
    SmartPort berkonsesi di ronde 2 → opsi dengan objektif global terbaik.
 5. Tab **🧠 Decision Trace**: alasan setiap keputusan (perceive → reason → decide → act).
-6. Ulangi dengan strategi **Static** dan **Local** → bandingkan KPI (tab **📈 KPI & Evaluasi**).
-7. *Human-in-the-loop*: matikan *"Proxy petugas Bea Cukai tersimulasi"*, jalankan skenario, lalu buka
-   dashboard **Customs** http://127.0.0.1:8505 (role **Customs Officer**) → *Setujui / Tahan / Tolak*. AI tidak
-   pernah menyetujui sendiri; keputusan petugas memicu release → replanning truk.
+6. *Human-in-the-loop*: *"Proxy petugas Bea Cukai tersimulasi"* mati secara default, sehingga deklarasi menunggu
+   petugas di dashboard **Customs** http://127.0.0.1:8505 → *Setujui / Tahan / Tolak*. AI tidak pernah menyetujui
+   sendiri; keputusan petugas memicu release → replanning truk. (Perbandingan 3 strategi memakai proxy petugas
+   tersimulasi agar setara; keputusannya tercatat sebagai keputusan manusia tersimulasi.)
+
+**Kebijakan kapal ber-dokumen Pending.** `"pending_doc_yields_berth": true` di
+`enterprises/smartport/governance.json` (aktif) membuat kapal yang dokumennya belum lengkap (V002) mengalah kepada
+kapal yang dokumennya lengkap, sehingga output sama dengan contoh studi kasus (V001 B1 08:00, V003 B2 11:00, V002
+penjadwalan ulang & review dokumen). Konsekuensinya, objektif J kondisi normal naik dari 0,575 menjadi 0,662 dengan
+model biaya saat ini. Set ke `false` untuk perilaku lama (V002 mendapat slot sementara lebih awal).
 
 ## 3. Evaluasi & pengujian
 

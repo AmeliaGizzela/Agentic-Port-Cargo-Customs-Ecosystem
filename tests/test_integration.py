@@ -69,7 +69,9 @@ def test_vessel_delay_triggers_negotiation_and_measurable_change():
 
 def test_deadlocked_negotiation_is_mediated_by_control_center():
     st = run("S8_hard_negotiation", "collaborative")
-    assert st["after"]["mediations"] == 1 and st["after"]["negotiations_agreed"] == 1
+    # pending_doc_yields_berth menambah satu negosiasi awal (V002 dijadwal ulang); yang dimediasi tetap tepat satu
+    assert st["after"]["mediations"] == 1
+    assert st["after"]["negotiations_agreed"] == st["after"]["negotiations"] >= 1
     tr = requests.get(f"{CC}/trace?limit=500").json()["trace"]
     assert any(t["action"] == "MEDIATE" and t["agent"] == "control_center.coordinator_agent" for t in tr)
 

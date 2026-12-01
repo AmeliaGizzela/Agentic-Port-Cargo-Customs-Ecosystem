@@ -19,6 +19,18 @@ from common import timeutil as tu  # noqa: E402
 from common.config import API_KEYS, CONTROL_CENTER, ENTERPRISES, api_url, dash_url  # noqa: E402
 
 META = dict(ENTERPRISES, control_center=CONTROL_CENTER)
+NAV_ORDER = ["control_center"] + list(ENTERPRISES)
+
+# Istilah strategi yang dipakai konsisten di semua dashboard (sesuai ketentuan tugas).
+STRATEGY_LABEL = {"static": "Baseline tanpa adaptasi",
+                  "local": "Local Enterprise Intelligence",
+                  "collaborative": "Global Ecosystem Intelligence"}
+STRATEGY_SHORT = {"static": "Baseline", "local": "Local", "collaborative": "Global"}
+STRATEGY_COLOR = {"static": "#9AA5B1", "local": "#E3A33B", "collaborative": "#2E7D6B"}
+# Warna kapal & urutan dermaga yang sama di semua grafik jadwal sandar.
+VESSEL_COLORS = {"V001": "#1F77B4", "V002": "#D62728", "V003": "#2CA02C", "V004": "#9467BD", "V005": "#FF7F0E",
+                 "V006": "#8C564B"}
+BERTH_ORDER = ["B1", "B2", "B3"]
 
 
 def setup(eid: str) -> dict:
@@ -35,39 +47,46 @@ def setup(eid: str) -> dict:
     return m
 
 
-def header(eid: str, user: dict | None = None) -> None:
+def header(eid: str) -> None:
     m = META[eid]
-    who = f" · 👤 {user['name']} ({user['role']})" if user else ""
     st.markdown(f"""<div class="eco-header"><h2>{m['icon']} {m['name']}</h2>
-    <small>{m.get('tagline', 'Message bus A2A · decision trace · KPI ekosistem')} · Platform: {m.get('platform', 'FastAPI + SQLite')}{who}</small>
+    <small>{m.get('tagline', 'Message bus A2A · decision trace · KPI ekosistem')} · Platform: {m.get('platform', 'FastAPI + SQLite')}</small>
     </div>""", unsafe_allow_html=True)
 
 
-def login(eid: str) -> dict | None:
-    """Login & role simulasi (U_i). Tidak ada kredensial nyata."""
+def sidebar(eid: str) -> None:
+    """Sidebar bersama: navigasi ke 6 dashboard. Tanpa login/role karena tampilan sama untuk semua pengguna."""
     m = META[eid]
-    roles = m.get("roles", ["Ecosystem Admin", "Auditor"])
-    key = f"user_{eid}"
     with st.sidebar:
         st.markdown(f"### {m['icon']} {m['short']}")
-        if key not in st.session_state:
-            with st.form(f"login_{eid}"):
-                st.caption("Login simulasi (data & pengguna fiktif)")
-                name = st.text_input("Nama pengguna", value=f"demo.{eid}")
-                role = st.selectbox("Peran", roles)
-                if st.form_submit_button("Masuk", type="primary"):
-                    st.session_state[key] = {"name": name, "role": role}
-                    st.rerun()
-            return None
-        user = st.session_state[key]
-        st.success(f"👤 {user['name']}\n\n**{user['role']}**")
-        if st.button("Keluar"):
-            del st.session_state[key]
-            st.rerun()
+        st.caption("Prototipe simulasi · perusahaan & data fiktif")
+        st.markdown("**Dashboard ekosistem**")
+        for k in NAV_ORDER:
+            label = f"{META[k]['icon']} {META[k]['short']}"
+            st.markdown(f"**▸ {label}** _(halaman ini)_" if k == eid else f"[{label}]({dash_url(k)})")
         st.divider()
         st.markdown(f"[🔗 Server API]({api_url(eid)}) · [Swagger]({api_url(eid)}/docs)")
-        st.markdown(f"[🌐 Control Center]({dash_url('control_center')})")
-        return user
+
+
+def scenario_banner(eid: str) -> None:
+    """Konteks skenario aktif (dari Control Center) agar user tahu kondisi apa yang sedang ditampilkan."""
+    try:
+        s = requests.get(f"{api_url('control_center')}/scenario/status", timeout=5).json()
+    except Exception:
+        st.caption("Control Center tidak tersedia; status skenario tidak diketahui.")
+        return
+    run = s.get("run") or {}
+    if not run:
+        st.info(f"Belum ada skenario. Jalankan dari [Control Center]({dash_url('control_center')}).")
+        return
+    from control_center.scenarios import SCENARIOS
+    title = SCENARIOS.get(run.get("scenario"), {}).get("title", run.get("scenario"))
+    strat = STRATEGY_LABEL.get(run.get("strategy"), run.get("strategy"))
+    st.markdown(f"<span class='pill'>skenario aktif <b>{title}</b></span>"
+                f"<span class='pill'>strategi <b>{strat}</b></span>"
+                f"<span class='pill'>status <b>{run.get('status')}</b></span>"
+                f"<span class='pill'>waktu simulasi <b>{clock(s.get('sim_time_h'))}</b></span>",
+                unsafe_allow_html=True)
 
 
 def headers(as_eid: str, role: str | None = None) -> dict:
@@ -220,13 +239,24 @@ def explorer(eid: str, endpoints: dict) -> None:
 
 
 def gantt(df: pd.DataFrame, start: str, end: str, y: str, color: str, text: str | None = None, title: str = "",
-          height: int = 330, now_h: float | None = None):
+          height: int = 330, now_h: float | None = None, y_order: list | None = None, color_map: dict | None = None,
+          pattern: str | None = None):
     d = df.copy()
     d["_start"] = h2dt(d[start])
     d["_end"] = h2dt(d[end])
+    orders = {}
+    if y_order:
+        orders[y] = y_order
+    if color_map:
+        orders[color] = list(color_map)
     fig = px.timeline(d, x_start="_start", x_end="_end", y=y, color=color, text=text, title=title,
-                      hover_data=[c for c in d.columns if not c.startswith("_")])
+                      hover_data=[c for c in d.columns if not c.startswith("_")], category_orders=orders,
+                      color_discrete_map=color_map or {}, pattern_shape=pattern,
+                      pattern_shape_map={"PENDING": "/", "SCHEDULED": ""} if pattern else None)
     fig.update_yaxes(autorange="reversed")
+    if pattern:  # legenda ringkas: "V002 (pending)" alih-alih "V002, PENDING"
+        for tr in fig.data:
+            tr.name = tr.name.replace(", SCHEDULED", "").replace(", PENDING", " (pending)")
     fig.update_layout(height=height, margin=dict(l=10, r=10, t=40 if title else 10, b=10), legend_title_text="")
     if now_h is not None:
         x = tu.h2dt(now_h).replace(tzinfo=None)
@@ -242,3 +272,147 @@ def auto_refresh_toggle(key: str, default: bool = False) -> int | None:
 
 def j(obj) -> str:
     return json.dumps(obj, indent=2, ensure_ascii=False, default=str)
+
+
+# --------------------------------------------------------------------------- format & perbandingan
+def fmt(v, f: str = "{:.2f}") -> str:
+    try:
+        return f.format(float(v))
+    except (TypeError, ValueError):
+        return "-"
+
+
+def verdict(local, glob, lower_better) -> str:
+    """Bandingkan nilai Global terhadap Local. lower_better=None -> netral (tanpa penilaian)."""
+    if lower_better is None or local is None or glob is None:
+        return ""
+    local, glob = float(local), float(glob)
+    if abs(local - glob) < 1e-9:
+        return "= sama"
+    return "✅ Global lebih baik" if (glob < local) == lower_better else "⚠️ Local lebih baik"
+
+
+# Perilaku AI tiap perusahaan pada kedua strategi (sesuai implementasi agen) + indikator dari local_kpi.
+# (key local_kpi, label, format, lebih kecil lebih baik? None = netral)
+LOCAL_VS_GLOBAL = {
+    "oceanline": {
+        "local": "Menerima jendela sandar dari terminal apa adanya; tidak ada negosiasi.",
+        "global": "Membagikan prediksi ETA dan menegosiasikan opsi sandar (COUNTER_PROPOSE) dengan SmartPort.",
+        "kpi": [("totalWaitingHours", "Total jam tunggu kapal", "{:.1f}", True),
+                ("lateDepartureHours", "Telat berangkat (jam)", "{:.1f}", True),
+                ("waitingCostJt", "Biaya tunggu (juta Rp)", "{:.1f}", True)]},
+    "smartport": {
+        "local": "MIP dengan fungsi tujuan SmartPort saja: penalti kontrak tunggu > 2 jam + biaya crane.",
+        "global": "MIP dengan objektif ekosistem (tunggu & telat kapal, crane, stabilitas jadwal) + negosiasi "
+                  "alternating offers dengan OceanLine.",
+        "kpi": [("avg_wait_h", "Rata-rata kapal menunggu (jam)", "{:.2f}", True),
+                ("late_departures", "Kapal telat berangkat", "{:.0f}", True),
+                ("crane_cost_jt", "Biaya crane (juta Rp)", "{:.1f}", True),
+                ("extra_gangs", "Gang crane tambahan", "{:.0f}", None)]},
+    "globalcargo": {
+        "local": "VRPTW yang hanya meminimalkan biaya GlobalCargo (SLA, lembur, jumlah truk).",
+        "global": "VRPTW berbobot prioritas importir + biaya kongesti yard; menerima kontrak express (Contract Net).",
+        "kpi": [("OnTimeRate", "Kontainer tepat waktu", "{:.0%}", False),
+                ("LateContainerHours", "Kontainer-jam terlambat", "{:.1f}", True),
+                ("AvgDwellHours", "Rata-rata dwelling kontainer (jam)", "{:.2f}", True),
+                ("TrucksUsed", "Truk dipakai", "{:.0f}", None)]},
+    "importexport": {
+        "local": "Prioritas & denda produksi tidak dibagikan ke trucker; tidak ada negosiasi truk express.",
+        "global": "Membagikan prioritas pengiriman ke GlobalCargo dan menegosiasikan truk express bila terancam telat.",
+        "kpi": [("denda_produksi_juta", "Denda produksi (juta Rp)", "{:.1f}", True),
+                ("total_jam_terlambat", "Total jam terlambat", "{:.1f}", True),
+                ("biaya_ekspres_juta", "Biaya truk express (juta Rp)", "{:.1f}", None)]},
+    "customs": {
+        "local": "Aturan kepabeanan dan keputusan petugas berlaku sama.",
+        "global": "Tidak ada yang dinegosiasikan; Customs hanya membagikan status rilis agar truk dijadwalkan ulang.",
+        "kpi": [("released", "Deklarasi dirilis", "{:.0f}", None),
+                ("released_without_human_approval", "Rilis tanpa persetujuan petugas", "{:.0f}", True),
+                ("lane_red", "Deklarasi jalur merah", "{:.0f}", None)]},
+}
+
+
+def latest_compare() -> dict | None:
+    try:
+        return requests.get(f"{api_url('control_center')}/scenario/compare", timeout=10).json().get("compare")
+    except Exception:
+        return None
+
+
+def local_vs_global_panel(eid: str) -> None:
+    """Sudut pandang satu perusahaan: keputusan AI lokal vs hasil kolaborasi ekosistem (perbandingan terakhir)."""
+    cfg = LOCAL_VS_GLOBAL[eid]
+    short = META[eid]["short"]
+    for col, s, key in zip(st.columns(2), ("local", "collaborative"), ("local", "global")):
+        with col.container(border=True):
+            st.markdown(f"**{STRATEGY_LABEL[s]}**")
+            st.caption(cfg[key])
+    c = latest_compare()
+    if not c or c.get("status") != "DONE":
+        st.info(f"Belum ada perbandingan. Jalankan dari [Control Center]({dash_url('control_center')}) → tab "
+                "**⚖️ Local vs Global**.")
+        return
+    from control_center.scenarios import SCENARIOS
+    res = c["results"]
+    loc, glob = res["local"], res["collaborative"]
+    kl, kg = (loc.get("local_kpi") or {}).get(eid) or {}, (glob.get("local_kpi") or {}).get(eid) or {}
+    ul, ug = (loc.get("utilities") or {}).get(eid), (glob.get("utilities") or {}).get(eid)
+    jl, jg = loc["after"]["J_global_objective"], glob["after"]["J_global_objective"]
+    st.markdown(f"**Perbandingan terakhir: {SCENARIOS.get(c['scenario'], {}).get('title', c['scenario'])}** "
+                f"({c.get('finished_at', '-')})")
+    rows = []
+    if eid != "customs":
+        rows.append({"Indikator": f"Utilitas lokal U_{short} (juta Rp)", "Local": fmt(ul, "{:.1f}"),
+                     "Global": fmt(ug, "{:.1f}"), "Global vs Local": verdict(ul, ug, False)})
+    rows += [{"Indikator": label, "Local": fmt(kl.get(key), f), "Global": fmt(kg.get(key), f),
+              "Global vs Local": verdict(kl.get(key), kg.get(key), lower)} for key, label, f, lower in cfg["kpi"]]
+    rows.append({"Indikator": "Objektif ekosistem J (makin kecil makin baik)", "Local": fmt(jl, "{:.3f}"),
+                 "Global": fmt(jg, "{:.3f}"), "Global vs Local": verdict(jl, jg, True)})
+    st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
+    if eid == "customs":
+        st.success("Customs tidak ikut trade-off: kedua strategi memakai aturan yang sama dan setiap rilis tetap "
+                   "melalui keputusan petugas.")
+    elif ul is not None and ug is not None:
+        d = ug - ul
+        if d < -0.05:
+            st.warning(f"Pada mode Global, {short} **melepas {abs(d):.1f} juta Rp** utilitas lokalnya, tetapi objektif "
+                       f"ekosistem membaik dari J = {jl:.3f} menjadi {jg:.3f}. Inilah beda local optimum dan "
+                       f"global optimum.")
+        else:
+            st.success(f"Pada mode Global, {short} **diuntungkan {d:+.1f} juta Rp** dan objektif ekosistem berubah "
+                       f"dari J = {jl:.3f} menjadi {jg:.3f}.")
+    st.caption(f"Sumber: perbandingan 3 strategi di [Control Center]({dash_url('control_center')}).")
+
+
+# --------------------------------------------------------------------------- tabel output studi kasus
+def case_output_rows(plan: list[dict]) -> list[dict]:
+    """Format 'Kapal | Rekomendasi agen | Status' seperti contoh output Case Study 10."""
+    rows = []
+    for p in sorted(plan, key=lambda r: r["vessel_id"]):
+        status = (p.get("status") or "SCHEDULED").upper()
+        slot = f"Dermaga {p['berth_id']}, {clock(p['start_h'])}"
+        if status == "PENDING":
+            rec, label = f"Penjadwalan ulang & review dokumen (slot sementara {slot})", "Pending"
+        else:
+            rec, label = slot, "Scheduled"
+        rows.append({"Kapal": p["vessel_id"], "Rekomendasi agen": rec, "Status": label})
+    return rows
+
+
+# --------------------------------------------------------------------------- tab teknis
+def technical_tab(eid: str, endpoints: dict, extra=None) -> None:
+    """Satu tab untuk detail teknis (agen & pesan A2A, data API native, governance & audit)."""
+    st.caption("Detail teknis untuk penguji: status agen & pesan A2A, data API native, serta governance & audit.")
+    part = st.segmented_control("Bagian", ["Agen & Pesan", "Data Explorer", "Audit & Governance"],
+                                default="Agen & Pesan", key=f"tech_{eid}", label_visibility="collapsed")
+    if part == "Data Explorer":
+        explorer(eid, endpoints)
+        if extra:
+            extra()
+    elif part == "Audit & Governance":
+        governance_panel(eid)
+        st.divider()
+        audit_panel(eid)
+    else:
+        agents_panel(eid)
+        st.markdown(f"#### Pesan A2A yang melibatkan {META[eid]['short']}")
+        messages_panel(eid)

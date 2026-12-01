@@ -153,7 +153,8 @@ def shared_kpi(consumer: str = Depends(make_guard(ctx, "kpi"))):
         "utility": {"revenueJt": util["revenue_jt"], "costJt": util["cost_jt"],
                     "riskPenaltyJt": util["risk_penalty_jt"], "U": util["utility"]},
         "plan": [{"vessel_id": r["vessel_id"], "berth_id": r["berth_id"], "start_h": r["start_h"], "end_h": r["end_h"],
-                  "wait_h": round(r["wait_h"], 2), "late_departure_h": round(r["late_departure_h"], 2)} for r in rows]}
+                  "wait_h": round(r["wait_h"], 2), "late_departure_h": round(r["late_departure_h"], 2),
+                  "status": r.get("status")} for r in rows]}
 
 
 register_tool(ctx, "get_berth_plan", "Rencana sandar aktif (shared view)", {"type": "object", "properties": {}},

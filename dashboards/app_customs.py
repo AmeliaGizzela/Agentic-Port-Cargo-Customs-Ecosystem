@@ -12,28 +12,26 @@ from common import timeutil as tu  # noqa: E402
 
 EID = "customs"
 ui.setup(EID)
-user = ui.login(EID)
-ui.header(EID, user)
-if not user:
-    st.info("Silakan masuk melalui panel kiri (login simulasi). Role 'Customs Officer' dapat memberi keputusan.")
-    st.stop()
+ui.sidebar(EID)
+ui.header(EID)
+ui.scenario_banner(EID)
 refresh = ui.auto_refresh_toggle("rf_cu")
-can_decide = user["role"] in ("Customs Officer", "Supervisor")
+# Keputusan dari dashboard ini selalu tercatat sebagai keputusan petugas manusia (backend tetap memeriksa role ini).
+OFFICER_ROLE = "Customs Officer"
+OFFICER_NAME = "Petugas Bea Cukai"
 LANE = {"GREEN": "🟢 HIJAU", "YELLOW": "🟡 KUNING", "RED": "🔴 MERAH", None: "-"}
 
-tabs = st.tabs(["✋ Antrian Petugas", "📋 Deklarasi", "🧠 Model Risiko", "📜 Aturan Kebijakan", "🤖 Agen & Pesan",
-                "🗂️ Data Explorer", "🔒 Audit & Governance"])
+cfg = ui.get(EID, "/admin/config", quiet=True) or {}
+if cfg.get("auto_officer"):
+    st.warning("Mode **proxy petugas tersimulasi** aktif (diatur dari Control Center untuk evaluasi). Keputusan "
+               "dicatat sebagai keputusan *manusia tersimulasi* (SIM-OFFICER-01), bukan keputusan AI. Matikan di "
+               "Control Center untuk memutuskan sendiri di antrian ini.")
+else:
+    st.caption("✋ AI hanya merekomendasikan jalur. Persetujuan, penahanan, atau penolakan deklarasi hanya dilakukan "
+               "petugas melalui tombol di antrian ini.")
 
-with st.sidebar:
-    cfg = ui.get(EID, "/admin/config", quiet=True) or {}
-    st.markdown("**Mode petugas**")
-    auto = st.toggle("Proxy petugas tersimulasi (auto_officer)", value=bool(cfg.get("auto_officer")),
-                     disabled=user["role"] != "Supervisor",
-                     help="Hanya Supervisor. Jika aktif, keputusan dicatat sebagai keputusan manusia TERSIMULASI "
-                          "(untuk evaluasi KPI). AI tetap tidak pernah menyetujui sendiri.")
-    if auto != bool(cfg.get("auto_officer")) and user["role"] == "Supervisor":
-        ui.post(EID, "/admin/config", {"auto_officer": auto})
-        st.rerun()
+tabs = st.tabs(["✋ Antrian Petugas", "📋 Deklarasi", "🧠 Model Risiko", "📜 Aturan Kebijakan", "⚖️ Local vs Global",
+                "🛠️ Teknis"])
 
 
 @st.fragment(run_every=refresh)
@@ -55,8 +53,6 @@ def queue():
     if not q["queue"]:
         st.success("Tidak ada deklarasi yang menunggu keputusan.")
         return
-    if not can_decide:
-        st.warning(f"Role {user['role']} hanya dapat melihat. Keputusan hanya oleh Customs Officer / Supervisor.")
     for d in q["queue"]:
         a = d.get("latest_assessment") or {}
         with st.container(border=True):
@@ -74,13 +70,13 @@ def queue():
             notes = c2.text_input("Catatan petugas", key=f"n_{d['declaration_no']}")
             lane = c2.selectbox("Jalur final", ["GREEN", "YELLOW", "RED"],
                                 index=["GREEN", "YELLOW", "RED"].index(d["recommended_lane"] or "GREEN"),
-                                key=f"l_{d['declaration_no']}", disabled=not can_decide)
+                                key=f"l_{d['declaration_no']}")
             b1, b2, b3 = c2.columns(3)
             for col, dec, label in ((b1, "APPROVE", "✅ Setujui"), (b2, "HOLD", "⏸️ Tahan"), (b3, "REJECT", "⛔ Tolak")):
-                if col.button(label, key=f"{dec}_{d['declaration_no']}", disabled=not can_decide):
+                if col.button(label, key=f"{dec}_{d['declaration_no']}"):
                     res = ui.post(EID, "/customs/api/officer/decisions",
-                                  {"declaration_no": d["declaration_no"], "decision": dec, "officer": user["name"],
-                                   "final_lane": lane, "notes": notes}, role=user["role"])
+                                  {"declaration_no": d["declaration_no"], "decision": dec, "officer": OFFICER_NAME,
+                                   "final_lane": lane, "notes": notes}, role=OFFICER_ROLE)
                     if res:
                         st.toast(f"{dec} {d['declaration_no']} → release {ui.clock(res.get('release_h'))}")
                         st.rerun()
@@ -142,18 +138,12 @@ with tabs[3]:
         st.dataframe(pd.DataFrame(intel["alerts"]), hide_index=True, width="stretch")
 
 with tabs[4]:
-    ui.agents_panel(EID)
-    st.markdown("#### Pesan A2A yang melibatkan Customs")
-    ui.messages_panel(EID)
+    ui.local_vs_global_panel(EID)
 
 with tabs[5]:
-    ui.explorer(EID, {"Deklarasi": ("/customs/api/declarations", "json"), "Antrian review": ("/customs/api/review-queue", "json"),
-                      "Manifest (BC 1.1)": ("/customs/api/manifests", "json"),
-                      "Status deklarasi (shared)": ("/customs/api/shared/declaration-status", "json"),
-                      "KPI (shared)": ("/customs/api/shared/kpi", "json"),
-                      "Agent card (A2A)": ("/.well-known/agent-card.json", "json")})
-
-with tabs[6]:
-    ui.governance_panel(EID)
-    st.divider()
-    ui.audit_panel(EID)
+    ui.technical_tab(EID, {"Deklarasi": ("/customs/api/declarations", "json"),
+                           "Antrian review": ("/customs/api/review-queue", "json"),
+                           "Manifest (BC 1.1)": ("/customs/api/manifests", "json"),
+                           "Status deklarasi (shared)": ("/customs/api/shared/declaration-status", "json"),
+                           "KPI (shared)": ("/customs/api/shared/kpi", "json"),
+                           "Agent card (A2A)": ("/.well-known/agent-card.json", "json")})

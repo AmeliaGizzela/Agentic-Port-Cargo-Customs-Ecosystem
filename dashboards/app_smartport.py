@@ -12,15 +12,13 @@ from common import timeutil as tu  # noqa: E402
 
 EID = "smartport"
 ui.setup(EID)
-user = ui.login(EID)
-ui.header(EID, user)
-if not user:
-    st.info("Silakan masuk melalui panel kiri (login simulasi).")
-    st.stop()
+ui.sidebar(EID)
+ui.header(EID)
+ui.scenario_banner(EID)
 refresh = ui.auto_refresh_toggle("rf_sp")
 
-tabs = st.tabs(["📊 Ringkasan", "🗓️ Jadwal Dermaga", "🧮 Optimizer MIP (what-if)", "🤝 Negosiasi", "📦 Yard & Kontainer",
-                "🧠 Agen & Pesan", "🗂️ Data Explorer", "🔒 Audit & Governance"])
+tabs = st.tabs(["📊 Ringkasan", "⚖️ Local vs Global", "🗓️ Jadwal Dermaga", "🧮 Optimizer MIP (what-if)",
+                "🤝 Negosiasi", "📦 Yard & Kontainer", "🛠️ Teknis"])
 
 
 def plan_df(rows):
@@ -48,10 +46,28 @@ def overview():
     c[5].metric("Utilitas U_SP", f"{ut['U']} jt")
     bp = ui.get(EID, "/api/berth-plan")
     cfg = ui.get(EID, "/admin/config", quiet=True) or {}
+    vc = ui.get(EID, "/api/vessel-calls", quiet=True)
+    if bp and bp["rows"] and vc:
+        doc = {"COMPLETE": "Complete", "INCOMPLETE": "Incomplete"}
+        c1, c2 = st.columns(2)
+        c1.markdown("**Data input** (format studi kasus)")
+        c1.dataframe(pd.DataFrame([{"Kapal": v["vessel_id"], "Kontainer": v["containers"],
+                                    "ETA": ui.clock(tu.from_local(v["eta_current"])), "Dermaga": v["pref_berth"],
+                                    "Status dokumen": doc.get(v["doc_status"], "Belum diketahui")}
+                                   for v in sorted(vc["vessel_calls"], key=lambda x: x["vessel_id"])]),
+                     hide_index=True, width="stretch")
+        c2.markdown("**Output agen** (Port Scheduling Agent)")
+        c2.dataframe(pd.DataFrame(ui.case_output_rows([
+            {"vessel_id": r["vessel_id"], "berth_id": r["berth_id"], "start_h": tu.from_local(r["start_time"]),
+             "status": r["status"]} for r in bp["rows"]])), hide_index=True, width="stretch")
+        st.caption("ETA = ETA terkini dari OceanLine; Dermaga = dermaga yang diminta. Dokumen kepabeanan tetap "
+                   "diperiksa dan diputuskan oleh Customs Authority, bukan oleh agen.")
     if bp and bp["rows"]:
         df = plan_df(bp["rows"])
         st.plotly_chart(ui.gantt(df, "start_h", "end_h", "Dermaga", "Kapal", text="Kapal",
-                                 title=f"Rencana sandar aktif v{bp['plan_version']}", now_h=cfg.get("sim_time_h")),
+                                 title=f"Rencana sandar aktif v{bp['plan_version']} (arsir = dokumen pending)",
+                                 now_h=cfg.get("sim_time_h"), y_order=ui.BERTH_ORDER, color_map=ui.VESSEL_COLORS,
+                                 pattern="Status"),
                         width="stretch")
         st.dataframe(df.drop(columns=["start_h", "end_h"]), hide_index=True, width="stretch")
 
@@ -60,6 +76,21 @@ with tabs[0]:
     overview()
 
 with tabs[1]:
+    ui.local_vs_global_panel(EID)
+    cmp = ui.latest_compare()
+    if cmp and cmp.get("status") == "DONE":
+        plans = {s: {p["vessel_id"]: p for p in cmp["results"][s].get("berth_plan") or []}
+                 for s in ("local", "collaborative")}
+        rows = []
+        for vid in sorted(set(plans["local"]) | set(plans["collaborative"])):
+            a, b = plans["local"].get(vid), plans["collaborative"].get(vid)
+            slot = (lambda p: f"{p['berth_id']} {ui.clock(p['start_h'])}–{ui.clock(p['end_h'])}" if p else "-")
+            rows.append({"Kapal": vid, "Local": slot(a), "Global": slot(b),
+                         "Berubah": "●" if slot(a) != slot(b) else ""})
+        st.markdown("**Jadwal sandar per kapal: keputusan MIP lokal vs hasil kolaborasi**")
+        st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
+
+with tabs[2]:
     h = ui.get(EID, "/api/berth-plan/history")
     if h and h["versions"]:
         metas = pd.DataFrame(h["versions"])
@@ -76,20 +107,22 @@ with tabs[1]:
                                 "start_h": tu.from_local(r["start_time"]), "end_h": tu.from_local(r["end_time"]),
                                 "Status": r["status"]} for _, r in sub.iterrows()])
             col.plotly_chart(ui.gantt(df, "start_h", "end_h", "Dermaga", "Kapal", text="Kapal", title=f"Versi {ver}",
-                                      height=300), width="stretch")
+                                      height=300, y_order=ui.BERTH_ORDER, color_map=ui.VESSEL_COLORS,
+                                      pattern="Status"), width="stretch")
         note = metas[metas["plan_version"] == b]["note"].iloc[0]
         st.caption(f"Catatan versi {b}: {note}")
     else:
         st.info("Belum ada riwayat rencana.")
 
-with tabs[2]:
+with tabs[3]:
     st.markdown("Jalankan **Berth Allocation MIP** (SciPy HiGHS) tanpa mempublikasikan rencana — alat bantu Port Planner.")
     vc = ui.get(EID, "/api/vessel-calls")
     if vc:
         vdf = pd.DataFrame(vc["vessel_calls"])
         c1, c2 = st.columns([1, 2])
         mode = c1.radio("Fungsi tujuan", ["global", "local", "static"], format_func={
-            "global": "Global (ekosistem)", "local": "Lokal SmartPort", "static": "Statis / FCFS"}.get)
+            "global": "Global Ecosystem Intelligence", "local": "Local Enterprise Intelligence (SmartPort saja)",
+            "static": "Baseline FCFS (tanpa optimasi)"}.get)
         vid = c2.selectbox("Ubah ETA kapal (skenario what-if)", vdf["vessel_id"])
         cur = tu.from_local(vdf[vdf["vessel_id"] == vid]["eta_current"].iloc[0])
         new_eta = c2.slider("ETA baru (jam sejak 20/11 00:00)", 0.0, 30.0, float(cur), 0.5)
@@ -114,7 +147,7 @@ with tabs[2]:
                     "+ biaya stabilitas rencana\n- $c_{vbt}$ lokal = penalti kontrak (tunggu > 2 jam) + biaya crane\n"
                     "- $p_{vbt}$ dihitung dari integrasi produktivitas crane (gangguan crane mengubah durasi)")
 
-with tabs[3]:
+with tabs[4]:
     n = ui.get(EID, "/api/negotiations")
     if n and n["negotiations"]:
         for neg in n["negotiations"][::-1]:
@@ -130,7 +163,7 @@ with tabs[3]:
     else:
         st.info("Belum ada negosiasi (negosiasi muncul saat replanning mengubah jendela sandar kapal mitra).")
 
-with tabs[4]:
+with tabs[5]:
     y = ui.get(EID, "/api/yard/container-batches")
     av = ui.get(EID, "/api/yard/availability")
     if y:
@@ -150,18 +183,10 @@ with tabs[4]:
                                    for a in av["availability"]]), hide_index=True, width="stretch")
         st.caption("Governance: kontainer hanya boleh keluar gate setelah status RELEASED dari Customs Authority.")
 
-with tabs[5]:
-    ui.agents_panel(EID)
-    st.markdown("#### Pesan A2A yang melibatkan SmartPort")
-    ui.messages_panel(EID)
-
 with tabs[6]:
-    ui.explorer(EID, {"Dermaga": ("/api/berths", "json"), "Vessel calls": ("/api/vessel-calls", "json"),
-                      "Rencana sandar": ("/api/berth-plan", "json"), "Shared berth plan": ("/api/shared/berth-plan", "json"),
-                      "Batch kontainer": ("/api/yard/container-batches", "json"),
-                      "KPI lokal": ("/api/shared/kpi", "json"), "Agent card (A2A)": ("/.well-known/agent-card.json", "json")})
-
-with tabs[7]:
-    ui.governance_panel(EID)
-    st.divider()
-    ui.audit_panel(EID)
+    ui.technical_tab(EID, {"Dermaga": ("/api/berths", "json"), "Vessel calls": ("/api/vessel-calls", "json"),
+                           "Rencana sandar": ("/api/berth-plan", "json"),
+                           "Shared berth plan": ("/api/shared/berth-plan", "json"),
+                           "Batch kontainer": ("/api/yard/container-batches", "json"),
+                           "KPI lokal": ("/api/shared/kpi", "json"),
+                           "Agent card (A2A)": ("/.well-known/agent-card.json", "json")})

@@ -11,6 +11,7 @@ from pathlib import Path
 import joblib
 import numpy as np
 import pandas as pd
+import sklearn
 from sklearn.ensemble import IsolationForest
 from sklearn.metrics import precision_score, recall_score, roc_auc_score
 
@@ -48,11 +49,19 @@ class RiskModel:
         return pd.DataFrame(rows)
 
     def load_or_train(self) -> "RiskModel":
+        """Muat model tersimpan; latih ulang bila versi scikit-learn berbeda atau model gagal dimuat."""
         if self.path.exists() and self.metrics_path.exists():
-            self.model, self.score_sorted = joblib.load(self.path)
-            self.metrics = json.loads(self.metrics_path.read_text(encoding="utf-8"))
-        else:
-            self.train()
+            try:
+                metrics = json.loads(self.metrics_path.read_text(encoding="utf-8"))
+                if metrics.get("sklearn_version") != sklearn.__version__:
+                    raise ValueError(f"dibuat dengan scikit-learn {metrics.get('sklearn_version', '?')}, "
+                                     f"terpasang {sklearn.__version__}")
+                self.model, self.score_sorted = joblib.load(self.path)
+                self.metrics = metrics
+                return self
+            except Exception as exc:
+                print(f"[customs] model risiko tersimpan tidak dipakai ({exc}); melatih ulang...", flush=True)
+        self.train()
         return self
 
     def train(self) -> dict:
@@ -72,7 +81,8 @@ class RiskModel:
                         "flag_precision": round(float(precision_score(y, flagged)), 4),
                         "flag_recall": round(float(recall_score(y, flagged)), 4),
                         "red_precision": round(float(precision_score(y, red, zero_division=0)), 4),
-                        "lane_share": {ln: round(float(np.mean([x == ln for x in lanes])), 4) for ln in LANE_HOURS}}
+                        "lane_share": {ln: round(float(np.mean([x == ln for x in lanes])), 4) for ln in LANE_HOURS},
+                        "sklearn_version": sklearn.__version__}
         joblib.dump((self.model, self.score_sorted), self.path)
         self.metrics_path.write_text(json.dumps(self.metrics, indent=2), encoding="utf-8")
         return self.metrics

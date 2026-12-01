@@ -23,6 +23,7 @@
   ],
   "decision_policy": {
     "pending_doc_priority_factor": 0.15,
+    "pending_doc_yields_berth": true,
     "freeze_window_h": 0.5,
     "max_concession_jt": 40,
     "negotiation_max_rounds": 3,
