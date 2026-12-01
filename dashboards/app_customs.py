@@ -240,6 +240,12 @@ md(f"<div class='cu-hero'><div><div class='eyebrow'>Customs Authority · Meja pe
    f"<div class='cu-chips'><span class='cu-chip'>🕒 Waktu simulasi {ui.clock(cfg.get('sim_time_h'))} WIB</span>"
    f"<span class='cu-chip'>✋ Mode: {mode}</span><span class='cu-chip'>👤 {esc(user['role'])}</span></div></div>")
 
+if not cfg and api("GET", "/health", quiet=True) is None:  # satu pesan jelas, bukan error berulang di tiap tab
+    banner("bad", f"Server Customs (port 8005) tidak menjawab di {api_url(EID)}.",
+           "Jalankan <code>python run_all.py</code> (atau cek <code>logs/api_customs.log</code>), lalu muat ulang "
+           "halaman ini.")
+    st.stop()
+
 tabs = st.tabs(["✋ Antrian Petugas", "🗂️ Riwayat Keputusan", "📋 Deklarasi", "🧠 Model Risiko", "📜 Aturan Kebijakan",
                 "🤖 Agen & Pesan", "🔎 Data Explorer", "🔒 Audit & Governance"])
 
