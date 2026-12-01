@@ -165,6 +165,11 @@ class EtaAgent(Agent):
         return {"changed": len(changed)}
 
 
+def _rp(jt: float) -> str:
+    """12.345 -> 'Rp12,3 jt' (format Indonesia untuk teks yang dibaca karyawan)."""
+    return f"Rp{jt:.1f} jt".replace(".", ",")
+
+
 class NegotiationAgent(Agent):
     name = "negotiation_agent"
     role = "Negotiation & Decision Agent"
@@ -174,6 +179,9 @@ class NegotiationAgent(Agent):
 
     def __init__(self, ctx, store: DocStore):
         self.store = store
+        # True = karyawan OceanLine yang memutuskan tiap tawaran (AI hanya merekomendasikan).
+        # Disimpan di atribut agen (bukan ctx.config) supaya tetap berlaku setelah reset skenario.
+        self.manual = False
         super().__init__(ctx)
 
     def _policy(self) -> dict:
@@ -202,6 +210,7 @@ class NegotiationAgent(Agent):
         if mt == "CONFIRM":
             neg["status"] = "AGREED"
             neg["agreedOption"] = p.get("option_id")
+            neg.pop("pending", None)
             self.store.put("negotiations", p["neg_id"], neg)
             self.decide("NEGOTIATION_CLOSED", "Konfirmasi kesepakatan dari SmartPort",
                         [f"Opsi {p.get('option_id')} disepakati pada ronde {p.get('round')}"],
@@ -219,31 +228,89 @@ class NegotiationAgent(Agent):
         reasoning = [f"Opsi {oid}: U_OL = {u['utility']} jt (biaya {u['cost_jt']} jt)" for oid, u in util.items()]
         reasoning.append(f"Ronde {k}/{K}: aspirasi = {aspiration:.1f} jt; tawaran {offer} bernilai {u_offer} jt")
         neg["rounds"].append({"round": k, "offer": offer, "utilities": {i: u["utility"] for i, u in util.items()},
-                              "aspiration": round(aspiration, 2)})
+                              "aspiration": round(aspiration, 2), "decidedBy": "AI"})
+        rejected = set(p.get("rejected_by_terminal", []))
         if u_offer >= aspiration - 1e-6 or offer == best_id:
-            neg["status"] = "ACCEPTED_BY_OL"
+            rec = {"action": "ACCEPT", "option": offer,
+                   "reason": f"Kerugian opsi {offer} ({_rp(-u_offer)}) masih di dalam batas ronde ini ({_rp(-aspiration)})."}
+        else:
+            # counter = opsi terbaik bagi OceanLine yang belum ditolak terminal dan berbeda dari tawaran;
+            # bila tidak ada, OceanLine bersikukuh pada opsi terbaiknya (bisa berujung mediasi)
+            candidates = [i for i in util if i not in rejected and i != offer
+                          and util[i]["utility"] > util[offer]["utility"]]
+            counter = max(candidates, key=lambda i: util[i]["utility"]) if candidates else best_id
+            rec = {"action": "COUNTER_PROPOSE", "option": counter,
+                   "reason": f"Opsi {offer} merugikan {_rp(-u_offer)}, melebihi batas ronde ini ({_rp(-aspiration)}). "
+                             f"Opsi {counter} hanya {_rp(-util[counter]['utility'])}."}
+
+        if self.manual:
+            # Human-in-the-loop: simpan tawaran, tunggu keputusan karyawan OceanLine lewat dashboard.
+            neg["status"] = "WAITING_HUMAN"
+            neg["pending"] = {
+                "round": k, "maxRounds": K, "offer": offer, "rejectedByTerminal": sorted(rejected),
+                "aspiration": round(aspiration, 2), "recommendation": rec,
+                "options": [{"optionId": o["option_id"], "note": o.get("note", ""), "vessels": o["vessels"],
+                             "utility": util[o["option_id"]]["utility"], "costJt": util[o["option_id"]]["cost_jt"],
+                             "breakdown": util[o["option_id"]]["breakdown"]} for o in options],
+                "replyTo": {"sender": msg["sender"], "message_id": msg.get("message_id"),
+                            "conversation_id": msg.get("conversation_id"), "task": msg.get("task")},
+                "receivedAtSimH": self.ctx.now()}
             self.store.put("negotiations", p["neg_id"], neg)
             self.decide("NEGOTIATE", f"PROPOSE dari SmartPort ronde {k}", reasoning,
-                        f"ACCEPT opsi {offer}", alternatives=list(util.keys()), kpi={"U_OL": u_offer},
+                        f"Menunggu keputusan karyawan OceanLine (rekomendasi AI: {rec['action']} opsi {rec['option']})",
+                        alternatives=list(util.keys()), kpi={"U_OL_offer": u_offer}, human_required=True,
                         conversation_id=msg.get("conversation_id"))
-            self.reply(msg, "ACCEPT", {"neg_id": p["neg_id"], "option_id": offer, "round": k,
-                                       "comment": "Utilitas memenuhi aspirasi ronde ini"})
-            return {"accept": offer}
-        rejected = set(p.get("rejected_by_terminal", []))
-        # counter = opsi terbaik bagi OceanLine yang belum ditolak terminal dan berbeda dari tawaran;
-        # bila tidak ada, OceanLine bersikukuh pada opsi terbaiknya (bisa berujung mediasi)
-        candidates = [i for i in util if i not in rejected and i != offer
-                      and util[i]["utility"] > util[offer]["utility"]]
-        counter = max(candidates, key=lambda i: util[i]["utility"]) if candidates else best_id
-        neg["status"] = "COUNTERED"
-        self.store.put("negotiations", p["neg_id"], neg)
-        self.decide("NEGOTIATE", f"PROPOSE dari SmartPort ronde {k}", reasoning,
-                    f"COUNTER_PROPOSE opsi {counter} (tolak {offer})", alternatives=list(util.keys()),
-                    kpi={"U_OL_offer": u_offer, "U_OL_counter": util[counter]["utility"]},
+            self.state = "waiting_human"
+            return {"waiting_human": True, "recommendation": rec}
+        return self._respond(msg, neg, rec, reasoning, {i: u["utility"] for i, u in util.items()}, decided_by="AI")
+
+    def _respond(self, msg: dict, neg: dict, rec: dict, reasoning: list[str], util: dict, decided_by: str,
+                 note: str = "") -> dict:
+        """Kirim ACCEPT / COUNTER_PROPOSE ke SmartPort dan simpan status negosiasi. util = {opsi: U_OL}."""
+        p_round = neg["rounds"][-1]["round"]
+        option = rec["option"]
+        neg["rounds"][-1]["decidedBy"] = decided_by
+        neg["rounds"][-1]["response"] = {"action": rec["action"], "option": option, "note": note}
+        neg.pop("pending", None)
+        who = "karyawan OceanLine" if decided_by == "HUMAN" else "agen AI"
+        if rec["action"] == "ACCEPT":
+            neg["status"] = "ACCEPTED_BY_OL"
+            comment = note or "Utilitas memenuhi aspirasi ronde ini"
+        else:
+            neg["status"] = "COUNTERED"
+            comment = note or "Tawaran terlalu mahal bagi armada (waktu tunggu / jadwal berangkat)"
+        self.store.put("negotiations", neg["negId"], neg)
+        self.decide("NEGOTIATE" if decided_by == "AI" else "NEGOTIATE_HUMAN",
+                    f"PROPOSE dari SmartPort ronde {p_round} (diputuskan {who})", reasoning,
+                    f"{rec['action']} opsi {option}", alternatives=list(util.keys()), kpi={"U_OL": util[option]},
                     conversation_id=msg.get("conversation_id"))
-        self.reply(msg, "COUNTER_PROPOSE", {"neg_id": p["neg_id"], "option_id": counter, "round": k,
-                                            "comment": "Tawaran terlalu mahal bagi armada (waktu tunggu / jadwal berangkat)"})
-        return {"counter": counter}
+        self.reply(msg, rec["action"], {"neg_id": neg["negId"], "option_id": option, "round": p_round,
+                                        "comment": comment, "decided_by": decided_by})
+        self.state = "idle"
+        return {rec["action"].lower(): option, "decided_by": decided_by}
+
+    def human_decide(self, neg_id: str, action: str, option: str | None = None, note: str = "") -> dict:
+        """Keputusan karyawan OceanLine atas tawaran yang sedang menunggu (dipanggil dari API)."""
+        neg = self.store.get("negotiations", neg_id)
+        if not neg or neg.get("status") != "WAITING_HUMAN" or not neg.get("pending"):
+            raise ValueError("Negosiasi ini tidak sedang menunggu keputusan.")
+        pend = neg["pending"]
+        ids = [o["optionId"] for o in pend["options"]]
+        action = (action or "").upper()
+        if action == "ACCEPT":
+            option = pend["offer"]
+        elif action == "COUNTER_PROPOSE":
+            if option not in ids or option == pend["offer"]:
+                raise ValueError("Tawar balik harus memilih opsi lain selain tawaran terminal.")
+        else:
+            raise ValueError("Aksi harus ACCEPT atau COUNTER_PROPOSE.")
+        util = {o["optionId"]: o["utility"] for o in pend["options"]}
+        rec = pend["recommendation"]
+        reasoning = [f"Opsi {i}: kerugian {_rp(-u)}" for i, u in util.items()]
+        reasoning.append(f"Rekomendasi AI: {rec['action']} opsi {rec['option']}. {rec['reason']}")
+        reasoning.append("Keputusan diambil oleh karyawan OceanLine" + (f": {note}" if note else ""))
+        return self._respond(dict(pend["replyTo"]), neg, {"action": action, "option": option}, reasoning, util,
+                             decided_by="HUMAN", note=note)
 
     def on_mediation_utility(self, msg: dict) -> dict:
         """Mediator (Control Center) meminta utilitas tiap opsi - dibagikan HANYA ke mediator tepercaya."""

@@ -1,0 +1,22 @@
+# Tema bersama semua dashboard (dibaca otomatis karena run_all.py menjalankan Streamlit dari root proyek).
+# Gaya mengikuti web app petugas Customs (enterprises/customs/web/style.css): sidebar hitam, ruang kerja putih.
+# Lihat docs/STANDAR_UI.md untuk komponen yang dipakai.
+
+[theme]
+base = "light"
+primaryColor = "#111418"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f6f7f8"
+textColor = "#111418"
+borderColor = "#e6e8eb"
+baseRadius = "10px"
+
+[theme.sidebar]
+backgroundColor = "#0b0b0c"
+secondaryBackgroundColor = "#1d1e22"
+textColor = "#e8e8ea"
+primaryColor = "#ffffff"
+borderColor = "#2a2b2f"
+
+[client]
+toolbarMode = "minimal"

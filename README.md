@@ -65,8 +65,9 @@ Alternatif: menu **Run and Debug** (`F5`) → pilih *"Ekosistem lengkap (run_all
 
 ## 2b. Opsional: kapal nyata dari AISStream.io
 
-Peta **Pelacakan Kapal** di dashboard OceanLine dapat menampilkan posisi AIS real-time kapal nyata di Laut Jawa
-sebagai layer konteks lingkungan (armada OceanLine sendiri tetap simulasi, agar skenario tetap bisa dikendalikan).
+Peta **Pelacakan Kapal** di dashboard OceanLine (pilihan tampilan **Peta jalan** / **Satelit**, butuh `plotly>=5.24`)
+dapat menampilkan posisi AIS real-time kapal nyata di Laut Jawa sebagai layer konteks lingkungan (armada OceanLine
+sendiri tetap simulasi, agar skenario tetap bisa dikendalikan).
 
 1. Daftar kunci API gratis di https://aisstream.io.
 2. Salin `.env.example` menjadi `.env` dan isi `AISSTREAM_API_KEY=...` (atau set sebagai environment variable).

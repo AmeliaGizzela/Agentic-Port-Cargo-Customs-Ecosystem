@@ -74,7 +74,7 @@ yang *terinspirasi* spesifikasinya, bukan implementasi penuh.
 | # | Dashboard | PIC | Branch | Dashboard | Server API | Role tunggal (usulan) |
 |---|---|---|---|---|---|---|
 | 1 | 🌐 Control Center | Kak Syakira | `revisi/control-center` | `:8500` `dashboards/app_control_center.py` | `:8000` `control_center/server.py` | Ecosystem Admin |
-| 2 | 🚢 OceanLine | _(isi nama)_ | `revisi/oceanline` | `:8501` `dashboards/app_oceanline.py` | `:8001` `enterprises/oceanline/server.py` | Fleet Operator |
+| 2 | 🚢 OceanLine | Amelia | `revisi/oceanline` | `:8501` `dashboards/app_oceanline.py` | `:8001` `enterprises/oceanline/server.py` | Fleet Operator |
 | 3 | ⚓ SmartPort | Jovi | `revisi/smartport` | `:8502` `dashboards/app_smartport.py` | `:8002` `enterprises/smartport/server.py` | Port Planner |
 | 4 | 🚚 GlobalCargo | Amar | `revisi/globalcargo` | `:8503` `dashboards/app_globalcargo.py` | `:8003` `enterprises/globalcargo/server.py` | Logistics Manager |
 | 5 | 📦 ImportExport | Adit | `revisi/importexport` | `:8504` `dashboards/app_importexport.py` | `:8004` `enterprises/importexport/server.py` | Trade Officer |
@@ -173,22 +173,33 @@ Tugas khusus:
 - **SmartPort (Jovi):** `governance.json` SmartPort mewajibkan persetujuan Port Planner untuk rencana sandar yang memindahkan > 3 kapal, tetapi `publish()` di `enterprises/smartport/agents.py` (±baris 312) langsung menerbitkan rencana dan hanya memberi tanda `human_required`. Tegakkan (tahan rencana sampai disetujui) atau ubah kalimat di governance agar sesuai perilaku kode.
 - **Semua:** skrip/tool yang memanggil endpoint kendali Control Center sekarang wajib header `X-API-Key: cc-demo-key`.
 
-#### 2. 🚢 OceanLine — _(isi nama)_
+#### 2. 🚢 OceanLine — Amelia
 
 | | |
 |---|---|
-| Tab dashboard | Ringkasan · Pelacakan Kapal · Prediksi ETA (ML) · Negosiasi Sandar · Manifest · … |
+| Tab dashboard | Ringkasan · Pelacakan Kapal · Prediksi ETA (ML) · Negosiasi Sandar · Manifest · Agen & Pesan · Data Explorer · Audit & Governance |
 | Endpoint yang dipanggil dashboard | `/api/v1/vessels` `/api/v1/etaPredictions` `/api/v1/eta/predict` `/api/v1/model` `/api/v1/manifests` `/api/v1/negotiations` `/api/v1/berthWindows` `/api/v1/ais/live` `/api/v1/shared/kpi` |
 | Endpoint untuk perusahaan lain | `/api/v1/shared/fleetEta` (ETA ke ekosistem), tool MCP `get_manifest` (hanya Customs) |
 | Role sekarang → jadi | Fleet Operator, Commercial Manager, Viewer → **Fleet Operator** |
 
 Tugas khusus:
-- [ ] Merge branch `feature/oceanline-map` (peta street & satelit) ke `revisi/oceanline`. Selesaikan konflik di `dashboards/app_oceanline.py` supaya **layer AIS dan peta street/satelit dua-duanya jalan**.
-- [ ] Tab Pelacakan Kapal: cek peta tetap tampil walau `AISSTREAM_API_KEY` kosong (fitur AIS harus mati dengan rapi, tanpa error).
-- [ ] Tab Prediksi ETA: cek form what-if (`POST /api/v1/eta/predict`) dan tampilan interval P10/P90.
-- [ ] Cek MCP: Customs boleh panggil `get_manifest`, GlobalCargo harus ditolak.
+- [x] Merge branch `feature/oceanline-map` (peta street & satelit) ke `revisi/oceanline`. Selesaikan konflik di `dashboards/app_oceanline.py` supaya **layer AIS dan peta street/satelit dua-duanya jalan**. — Amelia
+- [x] Tab Pelacakan Kapal: cek peta tetap tampil walau `AISSTREAM_API_KEY` kosong (fitur AIS harus mati dengan rapi, tanpa error). — Amelia
+- [x] Tab Prediksi ETA: cek form what-if (`POST /api/v1/eta/predict`) dan tampilan interval P10/P90. — Amelia
+- [x] Cek MCP: Customs boleh panggil `get_manifest`, GlobalCargo harus ditolak. — Amelia
 
-**Catatan revisi:** _(isi)_
+**Catatan revisi (01/12/2026, branch `revisi/oceanline`):**
+- **Merge `feature/oceanline-map`** selesai. Peta Pelacakan Kapal sekarang punya pilihan **Peta jalan / Satelit** (plotly `scatter_map`, butuh `plotly>=5.24`) **dan** layer kapal nyata AIS (toggle). Ada garis sisa rute armada sendiri ke pelabuhan dan label ID kapal. Kalau plotly lama, otomatis jatuh ke peta sederhana (`scatter_geo`) tanpa error.
+- **Satu role:** login OceanLine hanya **Fleet Operator** (diatur di `app_oceanline.py` lewat `ui.META[EID]["roles"]`; baris itu bisa dihapus setelah Tahap 1 mengubah `common/config.py`). Tidak ada file bersama yang diubah.
+- **Dashboard memakai kunci OceanLine sendiri** untuk semua endpoint-nya (sebelumnya memakai `as_eid="control_center"` / `"customs"`). Pemilik selalu boleh membaca datanya sendiri (`ctx.allowed`).
+- **Tab Ringkasan:** waktu ditampilkan dalam WIB, kolom keterlambatan berlabel (✅ sesuai jadwal / ⚠️ / 🔴), grafik delay per kapal, pill waktu simulasi & strategi.
+- **Tab Prediksi ETA:** what-if memakai `st.form` + tombol **Hitung prediksi**; hasil ditampilkan sebagai metric prediksi / P10 / P90 + grafik interval. Prediksi aktif per kapal punya grafik error bar P10–P90.
+- **Tab Negosiasi:** tabel ringkasan semua negosiasi, tabel ronde (aspirasi vs nilai tawaran per opsi), grafik nilai tiap opsi di ronde terakhir (hijau = disepakati, garis merah = aspirasi), tabel jendela sandar dalam WIB.
+- **Tab Manifest:** filter per kapal + tombol **Jalankan uji akses** yang memanggil REST `/api/v1/manifests` dan MCP `get_manifest` sebagai Customs (boleh) dan GlobalCargo (ditolak 403 / error JSON-RPC) langsung dari UI.
+- **Server (`enterprises/oceanline/server.py`):** `GET /api/v1/vessels` menambah field `delayHours`; input `POST /api/v1/eta/predict` divalidasi (nilai di luar rentang → 422, mis. jarak negatif). Tidak ada endpoint yang dihapus/diubah namanya, jadi Control Center, SmartPort, Customs tidak terpengaruh.
+- **AIS (`ais_feed.py`):** Traceback `ConnectionClosedError: keepalive ping timeout` dari thread websockets tidak lagi mengotori `logs/api_oceanline.log` (sudah ditangani loop reconnect).
+- **Hasil tes:** `python -m pytest tests -v` → **17 passed**; S1 collaborative: `ETA_UPDATE → PROPOSE → COUNTER_PROPOSE → CONFIRM`, negosiasi AGREED opsi C, jadwal dermaga v3; semua pesan DELIVERED; log dashboard & API bersih.
+- **Screenshot baru** di `docs/screenshots/`: `10_oceanline_ringkasan`, `11_oceanline_prediksi_eta`, `12_oceanline_peta` (peta jalan + AIS), `13_oceanline_peta_satelit`, `14_oceanline_negosiasi`, `15_oceanline_manifest_governance`, `16_oceanline_agen_pesan`, `17_oceanline_audit_governance`.
 
 #### 3. ⚓ SmartPort — Jovi
 
@@ -211,35 +222,70 @@ Tugas khusus:
 
 | | |
 |---|---|
-| Tab dashboard | Ringkasan · Jadwal Truk (VRPTW) · Jaringan Jalan · Job & Kontrak · … |
-| Endpoint yang dipanggil dashboard | `/gc/v2/Fleet` `/gc/v2/Jobs` `/gc/v2/TripPlan` `/gc/v2/RoadNetwork` `/gc/v2/Route` `/gc/v2/Contracts` `/gc/v2/Shared/DeliveryStatus` `/gc/v2/Shared/Kpi` |
-| Format khusus | Envelope `{Status, Data}`, waktu Unix epoch → dibuka lewat fungsi `data()` di dashboard (baris ±27) |
-| Role sekarang → jadi | Logistics Manager, Dispatcher, Viewer → **Logistics Manager** |
+| Tab dashboard | Ringkasan · Jadwal Truk (VRPTW) · Jaringan Jalan · **Risiko Telat (ML)** · Job & Kontrak · Agen & Pesan · Data Explorer · Audit & Governance |
+| Endpoint yang dipanggil dashboard | `/gc/v2/Fleet` `/gc/v2/Jobs` `/gc/v2/TripPlan` `/gc/v2/RoadNetwork` `/gc/v2/Route` `/gc/v2/Contracts` `/gc/v2/Shared/DeliveryStatus` `/gc/v2/Shared/Kpi` `/gc/v2/RiskModel` `/gc/v2/Risk` `POST /gc/v2/Risk/WhatIf` |
+| Format khusus | Envelope `{Status, Data}`, waktu Unix epoch → dibuka lewat fungsi `call()` di dashboard. Status selain `OK` (`NOT_FOUND`, `NO_ROUTE`) membawa `Message` dan `Data: null` |
+| AI / ML | Dijkstra (networkx) + VRPTW multi-trip (greedy + local search) **+ Gradient Boosting Classifier prediksi risiko telat per shipment** (`enterprises/globalcargo/delay_model.py`) |
+| Role sekarang → jadi | Logistics Manager, Dispatcher, Viewer → **Logistics Manager** (dashboard tidak punya pengecekan role lain; dropdown ikut Tahap 1 Kak Syakira) |
 
 Tugas khusus:
-- [ ] Cek fungsi `data()` menangani `Status` selain sukses (jangan sampai dashboard crash kalau `Data` kosong).
-- [ ] Tab Jaringan Jalan: jalankan S4 (banjir), pastikan rute pindah ke Kalimalang (84 → 156 menit) dan tampil di peta.
-- [ ] Tab Jadwal Truk: jalankan S5 (truk ditarik), pastikan jadwal ulang tampil tanpa error.
-- [ ] Cek CFP trucking/express dari ImportExport tetap diterima (koordinasi dengan Adit).
+- [x] Cek fungsi `data()` menangani `Status` selain sukses → diganti `call()` yang tahan server mati, HTTP 4xx/5xx, dan `Status` bukan `OK` — Amar
+- [x] Tab Jaringan Jalan: S4 (banjir) → rute pindah ke Kalimalang (84 → 156 menit), rute terpilih disorot hijau di peta — Amar
+- [x] Tab Jadwal Truk: S5 (truk ditarik) → jadwal ulang tampil tanpa error — Amar
+- [x] CFP trucking dari ImportExport tetap diterima (`ACCEPT` → kontrak muncul), payload `delivery_plan` ke ImportExport tidak diubah — Amar
 
-**Catatan revisi:** _(isi)_
+**Catatan revisi (Amar, 01/12/2026, branch `revisi/globalcargo`):**
+- **Komponen ML baru:** `delay_model.py`, Gradient Boosting Classifier P(telat) per shipment. Data latih sintetis `data/globalcargo/delivery_history.csv` (10.635 baris, seed 42) dibuat dengan menjalankan Planner VRPTW lalu merealisasikannya dengan noise (macet, antre gate, release molor). Uji: ROC-AUC 0,969, recall telat 88% vs 29% aturan "slack < 0". Model dilatih otomatis saat server pertama jalan (disimpan di `enterprises/globalcargo/models/`, di-ignore git).
+- `fleet_planning_agent` memanggil model setelah setiap replanning → tabel `ShipmentRisk`, decision trace `PLAN_TRUCKS` berisi P(telat), dan keputusan `EARLY_WARNING` (✋) bila P(telat) ≥ 60%. ML hanya peringatan dini, **tidak mengubah jadwal**, jadi angka J evaluasi tetap sama (dicek S0, S1, S4, S5, S7).
+- `DeliveryStatus` dan `Kpi` menambah field: `ConfirmedContainers`, `EstimatedContainers`, `HoldContainers`, `PlanBasis` (CONFIRMED/TENTATIVE), `LateRisk`, `RiskLevel`, `AwaitingCustomsJobs`, `HighRiskShipments`. Field lama tidak berubah.
+- `/gc/v2/Route`: node tidak dikenal → `404 NOT_FOUND`, rute terputus → `NO_ROUTE` (sebelumnya error 500). `RoadNetwork` menambah `NormalMinutes`.
+- Governance: resource `RiskModel` (hanya Control Center), `subcon_human_approval_jt: 50` (penawaran subkon > Rp50 jt ditandai ✋ butuh Logistics Manager), batas AI untuk ML.
+- Dashboard: cek server sekali di awal (tidak ada lagi 9 kotak error), metrik tidak lagi "None j", tab baru Risiko Telat (ML) + form what-if, garis "sekarang" di Gantt, kolom epoch dibuat jam terbaca.
+- Decision trace tidak lagi menulis "PORT->Cikarang - mnt".
+- Test baru `tests/test_globalcargo.py` (3 test). Total sekarang **20 passed**.
 
 #### 5. 📦 ImportExport — Adit
 
 | | |
 |---|---|
-| Tab dashboard | Ringkasan · Pengiriman & Kesiapan Dokumen · Analisis Dokumen (NLP) · Model NLP · Data Mentah (XML) · … |
-| Endpoint yang dipanggil dashboard | `/api/xml/pesanan` `/api/xml/pengiriman` `/api/xml/dokumen` `/api/xml/kesiapan` `/api/xml/dokumen/analisis` `/api/xml/model` `/api/xml/kontrak` `/api/xml/pemberitahuan-impor` `/api/xml/shared/status-pengiriman` `/api/xml/kpi` |
-| Format khusus | Semua API **XML** berbahasa Indonesia → diparse lewat fungsi `xml()` di dashboard (baris ±28) |
+| Tab dashboard | Ringkasan · Pengiriman & Kesiapan Dokumen · Analisis Dokumen (NLP) · Model NLP · Kontrak, PIB & Persetujuan · Agen & Pesan · Data Explorer (XML) · Audit & Governance |
+| Endpoint yang dipanggil dashboard | `/api/xml/pesanan` `/api/xml/pengiriman` `/api/xml/dokumen` `/api/xml/dokumen/teks` `/api/xml/kesiapan` `/api/xml/dokumen/analisis` `/api/xml/model` `/api/xml/kontrak` `/api/xml/kontrak/tender-ulang` `/api/xml/pemberitahuan-impor` `/api/xml/pemberitahuan-impor/ajukan` `/api/xml/ekspres/persetujuan` `/api/xml/ekspres/keputusan` `/api/xml/shared/status-pengiriman` `/api/xml/kpi` |
+| Format khusus | Semua API **XML** berbahasa Indonesia → diparse lewat fungsi `xml()` / `parse()` di dashboard |
 | Role sekarang → jadi | Trade Officer, Procurement Manager, Viewer → **Trade Officer** |
 
 Tugas khusus:
-- [ ] Cek fungsi `xml()` tidak crash kalau XML kosong atau server mati.
-- [ ] Tab Analisis Dokumen: tes upload/tempel teks dokumen (`POST /api/xml/dokumen/analisis`) dengan dokumen rusak/acak.
-- [ ] Route `/api/xml/dokumen/teks` ada di server tapi belum dipakai dashboard. Pakai (mis. untuk lihat isi dokumen) atau hapus.
-- [ ] Jalankan S2 (dokumen susulan), pastikan SHP-003 berubah dari INCOMPLETE ke COMPLETE di dashboard.
+- [x] Cek fungsi `xml()` tidak crash kalau XML kosong atau server mati.
+- [x] Tab Analisis Dokumen: tes upload/tempel teks dokumen (`POST /api/xml/dokumen/analisis`) dengan dokumen rusak/acak.
+- [x] Route `/api/xml/dokumen/teks` ada di server tapi belum dipakai dashboard. Pakai (mis. untuk lihat isi dokumen) atau hapus. → **dipakai** (lihat isi dokumen di tab Kesiapan).
+- [x] Jalankan S2 (dokumen susulan), pastikan SHP-003 berubah dari INCOMPLETE ke COMPLETE di dashboard.
 
-**Catatan revisi:** _(isi)_
+**Catatan revisi** (branch `revisi/importexport`, hanya mengubah `enterprises/importexport/*`, `dashboards/app_importexport.py`, dan menambah 2 file test):
+
+Bug yang diperbaiki
+- **500 saat server baru dinyalakan** (sama dengan temuan Jovi di SmartPort): `reset()` waktu startup ikut menghapus tabel `log_audit`, jadi `/audit`, semua penolakan governance, tool MCP, dan keputusan agen pertama gagal `no such table`. Sekarang governance membalas `403/401` dengan benar.
+- **Analisis dokumen crash** untuk teks rusak (`Quantity: ,` → `ValueError`), byte bukan UTF-8 (500), body kosong (422 tidak jelas). Sekarang: `422` teks kosong, `413` di atas 200 KB, teks acak diberi label `TIDAK_DIKENALI` (keyakinan < 50%).
+- **Agen crash pada pesan tak terduga** (ID pengiriman tidak dikenal, field hilang) sehingga pesan berstatus `FAILED`. Sekarang ditolak rapi (audit `PESAN_DITOLAK` / `DATA_DILEWATI`), item yang valid di pesan yang sama tetap diproses.
+- **Proposal express/trucking tanpa CFP ikut diterima** (siapa pun yang mengirim `PROPOSE` bisa membuat kontrak). Sekarang `request_id` harus cocok dengan CFP kita yang masih terbuka.
+- **Governance dilanggar**: surcharge express > Rp50 jt hanya ditandai "butuh manusia" tapi tetap di-ACCEPT agen. Sekarang ditahan sampai **Trade Officer** memutuskan di tab *Kontrak, PIB & Persetujuan*.
+- Status PIB tidak pernah berubah dari `TERKIRIM`; sekarang mengikuti Customs (`DITERIMA_BEA_CUKAI` → `RILIS` / `DITAHAN`).
+- Penawaran trucking di atas batas harga membuat pengiriman menggantung di `CFP_DIKIRIM` dan tetap dibalas `ACCEPT` kosong; sekarang `PENAWARAN_DITOLAK` + balasan `REJECT`, dan Trade Officer bisa **minta penawaran ulang** dari dashboard.
+- Kalau message bus mati saat PIB / CFP / `ACCEPT` dikirim, catatan lokal dibatalkan (tidak lagi tercatat "terkirim" padahal mitra tidak tahu). PIB yang ternyata sampai dipulihkan dari tanggapan Customs, jadi tidak diajukan dua kali.
+- Angka ekstrem di payload (mis. `eta_h: 1e9`, `containers: "enam"`) tidak lagi menjatuhkan seluruh pesan.
+- Kebijakan `auto_submit_declaration` tidak pernah dibaca kode; sekarang dihormati (kalau `false`, PIB diajukan manual oleh Trade Officer).
+- `/api/xml/dokumen/teks` (isi dokumen lengkap) bisa dibaca Control Center tetapi tidak oleh Customs, terbalik dari aturan *data minimization*; sekarang hanya pemilik + Customs.
+- Tool MCP `get_document_readiness` 500 kalau diberi argumen asing; respons XML kini selalu UTF-8 eksplisit dan bebas karakter kontrol.
+- Dashboard: tidak crash saat server mati / XML kosong, tab Kesiapan & Kontrak ikut auto-refresh.
+
+Yang perlu diketahui PIC lain
+- **Amar (GlobalCargo):** kalau semua penawaran trucking terlalu mahal, ImportExport sekarang mengirim `REJECT` (bukan `ACCEPT` dengan daftar kosong). `ACCEPT` express bisa datang belakangan (setelah keputusan Trade Officer) dengan `request_id` yang sama. Catatan untuk sisi GlobalCargo: `on_express_request` (ACCEPT) menambah truk subkon tanpa mengecek ulang `subcon_pool_size`, jadi `ACCEPT` yang terlambat bisa melebihi pool kalau di antaranya ada CFP express lain. Hanya terjadi kalau batas otonomi diturunkan lewat override kebijakan.
+- **Mas Iko (Customs):** tidak ada perubahan format `customs_declaration`. Customs sekarang boleh membaca `/api/xml/dokumen/teks`.
+- **Kak Syakira (Control Center):** tidak ada file bersama yang diubah. KPI XML mendapat satu kolom baru `menunggu_persetujuan_ekspres`. Dashboard ImportExport mengirim header role dari login, jadi setelah Tahap 1 (role tunggal) tetap jalan.
+- Hasil evaluasi **tidak berubah** (J dan jumlah pesan 27 run sama dengan `results/evaluation_results.csv`).
+
+Test
+- `tests/test_importexport.py` (tanpa server) dan `tests/test_integration_importexport.py` (butuh `python run_all.py --no-dash`; mencakup Control Center ↔ ImportExport: registry, governance, KPI/schema mapping, event S2, MCP, persetujuan express, tender ulang). Total test sekarang **94** (18 lama + 76 baru), semua lulus.
+
+Belum dikerjakan: screenshot baru `docs/screenshots/4x_importexport_*.png` (tampilan tab berubah).
 
 #### 6. 🛃 Customs — Mas Iko
 
@@ -314,8 +360,8 @@ bertanggung jawab adalah dua PIC di kolom "Dicek oleh".
 |---|---|---|---|---|---|
 | 1 | OceanLine → SmartPort (ETA → negosiasi sandar) | Skenario S1 | Pesan `eta_update (ALERT) → PROPOSE → COUNTER_PROPOSE → CONFIRM` di Control Center (ACCEPT SmartPort tercatat di log tab 🤝 Negosiasi, bukan pesan terpisah); jadwal dermaga berubah | OceanLine + Jovi | [ ] |
 | 2 | Negosiasi buntu → mediasi Control Center | Skenario S8 | 3 ronde buntu → `MEDIATION_REQUEST` → opsi C | Kak Syakira + Jovi | [ ] |
-| 3 | SmartPort → GlobalCargo (kontainer siap → truk) | Skenario S1 / S3 | `container_availability` → `delivery_plan`; jadwal truk berubah | Jovi + Amar | [ ] |
-| 4 | ImportExport ↔ GlobalCargo (Contract Net trucking) | Skenario S0 / S5 | CFP → PROPOSE → ACCEPT; kontrak muncul di dua dashboard | Adit + Amar | [ ] |
+| 3 | SmartPort → GlobalCargo (kontainer siap → truk) | Skenario S1 / S3 | `container_availability` → `delivery_plan`; jadwal truk berubah | Jovi + Amar | [x] sisi GC (Amar) |
+| 4 | ImportExport ↔ GlobalCargo (Contract Net trucking) | Skenario S0 / S5 | CFP → PROPOSE → ACCEPT; kontrak muncul di dua dashboard | Adit + Amar | [x] sisi GC (Amar) |
 | 5 | ImportExport → Customs (dokumen → deklarasi) | Skenario S2 | Deklarasi SHP-003 masuk antrian Customs | Adit + Mas Iko | [ ] |
 | 6 | Customs → SmartPort → GlobalCargo (rilis → replanning truk) | S0 dengan mode otomatis OFF, lalu Setujui di Customs | Status rilis berubah, truk dijadwal ulang | Mas Iko + Jovi + Amar | [ ] |
 | 7 | Customs → OceanLine (MCP `get_manifest`) | Skenario S6 | Customs boleh, GlobalCargo ditolak `403` | Mas Iko + OceanLine | [ ] |
@@ -385,7 +431,7 @@ ini otomatis nonaktif.
 | 🌐 Control Center | :8000 | :8500 | Message bus A2A, mediator Nash bargaining, objektif J | `control_center/` | Ecosystem Admin |
 | 🚢 OceanLine | :8001 | :8501 | Gradient Boosting prediksi ETA (+ layer AIS) | `enterprises/oceanline/eta_model.py`, `ais_feed.py` | Fleet Operator |
 | ⚓ SmartPort | :8002 | :8502 | Mixed-Integer Programming (berth allocation) | `enterprises/smartport/berth_mip.py` | Port Planner |
-| 🚚 GlobalCargo | :8003 | :8503 | VRPTW + local search, Dijkstra | `enterprises/globalcargo/vrp.py` | Logistics Manager |
+| 🚚 GlobalCargo | :8003 | :8503 | VRPTW + local search, Dijkstra, Gradient Boosting risiko telat | `enterprises/globalcargo/vrp.py`, `delay_model.py` | Logistics Manager |
 | 📦 ImportExport | :8004 | :8504 | NLP dokumen (TF-IDF + LogReg) + rule engine | `enterprises/importexport/doc_nlp.py` | Trade Officer |
 | 🛃 Customs | :8005 | :8505 | Isolation Forest + policy rules, human-in-the-loop | `enterprises/customs/risk_model.py` | Customs Officer |
 
@@ -439,7 +485,8 @@ _Terakhir dicek: 01/12/2026_
 | Branch | Isi | Status |
 |---|---|---|
 | `main` | Versi utama: first commit → layer kapal nyata (AIS) di OceanLine → perbaikan umpan AIS → file presentasi | Aktif |
-| `feature/oceanline-map` | Peta street & satelit di dashboard OceanLine | **Belum di-merge ke `main`** |
+| `feature/oceanline-map` | Peta street & satelit di dashboard OceanLine | **Sudah di-merge ke `revisi/oceanline`** (01/12/2026), masuk `main` lewat PR OceanLine |
+| `revisi/oceanline` | Revisi dashboard + server OceanLine (lihat 3.4 no. 2) | Siap PR ke `main` |
 
 ⚠️ `feature/oceanline-map` dibuat dari *first commit*, sebelum fitur AIS masuk. Kalau di-merge ke `main` akan ada
 **konflik di `dashboards/app_oceanline.py`** (dua-duanya mengubah peta OceanLine). Perlu diputuskan bareng siapa yang
@@ -458,12 +505,12 @@ merge dan memastikan layer AIS + peta street/satelit tetap jalan dua-duanya.
 
 **Kode**
 - [ ] Revisi per dashboard sesuai bagian 3 (checklist detail ada di 3.3–3.5) — _(semua)_
-- [ ] Putuskan & merge `feature/oceanline-map` ke `main` (selesaikan konflik di `dashboards/app_oceanline.py`) — _(PIC)_
+- [x] Putuskan & merge `feature/oceanline-map` ke `main` (selesaikan konflik di `dashboards/app_oceanline.py`) — Amelia (sudah di `revisi/oceanline`, ikut PR OceanLine)
 - [ ] Jalankan ulang semua test setelah merge — _(PIC)_
 
 **Dokumen & slide**
 - [x] Jumlah test sekarang **18** (12 unit + 6 integrasi; ada test AIS & test endpoint Control Center). `LAPORAN.md`, `CATATAN_PRESENTASI.md`, dan slide 26 sudah diperbarui (branch `revisi/control-center`). Screenshot terminal "18 passed" untuk cadangan demo tetap diambil H-1 (lihat CATATAN_PRESENTASI bagian 2) — Kak Syakira
-- [ ] Kalau peta street/satelit di-merge, tambahkan screenshot baru OceanLine di `docs/screenshots/` — _(PIC)_
+- [x] Kalau peta street/satelit di-merge, tambahkan screenshot baru OceanLine di `docs/screenshots/` — Amelia
 - [x] Cek ulang slide sesuai angka terbaru di `results/evaluation_summary.md` — semua angka di slide 3, 19, 24, 25, 28 dan kedua grafik (J per skenario, MAE ETA) cocok dengan `results/` & metrik model. Ditemukan & diperbaiki 1 salah ketik di `docs/LAPORAN.md` (S7 collaborative telat berangkat 2 → **1**) — Kak Syakira
 
 **Persiapan presentasi** (detail di `CATATAN_PRESENTASI.md` bagian 2)
@@ -510,7 +557,10 @@ merge dan memastikan layer AIS + peta street/satelit tetap jalan dua-duanya.
 |---|---|---|
 | 01/12/2026 | _(isi)_ | Draft awal catatan projek dibuat |
 | 01/12/2026 | _(isi)_ | Tambah pembagian revisi per dashboard (bagian 3.1–3.6) |
+| 01/12/2026 | Amar | Catatan revisi GlobalCargo (bagian 3.4 no. 4) + baris GlobalCargo di bagian 5 |
 | 01/12/2026 | Kak Syakira (Control Center) | Revisi Control Center + Tahap 1 role tunggal: centang tugas & isi catatan revisi (3.4 no. 1), role di bagian 5, jumlah test 18, urutan pesan S1 di 3.5 |
+| 01/12/2026 | Adit | Isi catatan revisi ImportExport (bagian 3.4 nomor 5) |
+| 01/12/2026 | Amelia | Revisi OceanLine selesai (3.4 no. 2): merge peta street/satelit + AIS, satu role, catatan revisi & screenshot baru |
 | 01/12/2026 | Kak Syakira (Control Center) | To-do bagian 8: slide 26 jadi "18 passed", angka slide dicek terhadap `results/`, catatan untuk PIC SmartPort |
 | 01/12/2026 | Mas Iko (Customs) | Revisi Customs: centang tugas & isi catatan revisi (3.4 no. 6), role tunggal Customs Officer, penjelasan AI, permintaan dokumen A2A, cek keputusan, KPI petugas, test baru (22 passed) |
 | 01/12/2026 | Mas Iko (Customs) | Tahap lanjutan Customs: web app petugas :8005/ui, cek silang 3 sumber, counterfactual, tenggat ETA kapal, belajar dari petugas; 25 passed, evaluasi tidak berubah |

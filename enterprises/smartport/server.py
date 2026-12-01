@@ -5,12 +5,14 @@ Format API native: snake_case, waktu lokal WIB "YYYY-MM-DD HH:MM".
 """
 from __future__ import annotations
 
-from fastapi import Depends
+from typing import Literal
+
+from fastapi import Depends, HTTPException
 from pydantic import BaseModel
 
 from common import timeutil as tu
 from common.agent_base import EnterpriseContext
-from common.config import enterprise_db_path
+from common.config import HORIZON_H, enterprise_db_path
 from common.db import Database
 from common.enterprise_base import create_enterprise_app, make_guard, register_tool
 from enterprises.smartport import berth_mip as bm
@@ -31,6 +33,8 @@ def reset() -> None:
 
 if not db.scalar("SELECT COUNT(*) FROM berth"):
     reset()
+    # reset() menghapus SEMUA tabel (termasuk audit_log); buat ulang agar audit tidak gagal sebelum reset pertama
+    ctx.ensure_audit_table()
 
 agents = [BerthPlanningAgent(ctx, repo), YardAgent(ctx, repo), OperationsMonitorAgent(ctx, repo)]
 app = create_enterprise_app(ctx, agents, reset,
@@ -84,7 +88,7 @@ def negotiations(consumer: str = Depends(make_guard(ctx, "negotiations"))):
 
 
 class WhatIf(BaseModel):
-    mode: str = "global"
+    mode: Literal["global", "local", "static"] = "global"  # nilai lain ditolak 422 (dulu diam-diam dianggap global)
     eta_overrides: dict[str, float] = {}
 
 
@@ -92,6 +96,13 @@ class WhatIf(BaseModel):
 def what_if(body: WhatIf, consumer: str = Depends(make_guard(ctx, "planner"))):
     """Simulasi MIP tanpa mempublikasikan rencana (alat bantu Port Planner)."""
     vessels = repo.vessels()
+    unknown = sorted(set(body.eta_overrides) - {v["vessel_id"] for v in vessels})
+    if unknown:
+        raise HTTPException(422, f"Kapal tidak dikenal: {', '.join(unknown)}")
+    out_of_range = {vid: eta for vid, eta in body.eta_overrides.items() if not 0.0 <= eta < HORIZON_H}
+    if out_of_range:
+        raise HTTPException(422, f"ETA harus di dalam horizon perencanaan 0 sampai <{HORIZON_H:g} jam sejak T0: "
+                                 f"{out_of_range}")
     for v in vessels:
         if v["vessel_id"] in body.eta_overrides:
             v["eta_h"] = float(body.eta_overrides[v["vessel_id"]])
