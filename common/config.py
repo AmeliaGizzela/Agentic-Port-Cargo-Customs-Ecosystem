@@ -31,8 +31,10 @@ CONTROL_CENTER = {
     "dash_port": int(os.environ.get("CC_DASH_PORT", 8500)),
     "color": "#5B2C6F",
     "icon": "🌐",
+    "roles": ["Ecosystem Admin"],
 }
 
+# Satu role (U_i) per perusahaan: tiap dashboard dipakai oleh satu peran utama.
 ENTERPRISES: dict[str, dict] = {
     "oceanline": {
         "name": "OceanLine Shipping",
@@ -45,7 +47,7 @@ ENTERPRISES: dict[str, dict] = {
         "platform": "Document store (JSON-in-SQLite) · REST camelCase · waktu UTC (Z)",
         "dashboard": "dashboards/app_oceanline.py",
         "module": "enterprises.oceanline.server:app",
-        "roles": ["Fleet Operator", "Commercial Manager", "Viewer"],
+        "roles": ["Fleet Operator"],
     },
     "smartport": {
         "name": "SmartPort Terminal",
@@ -58,7 +60,7 @@ ENTERPRISES: dict[str, dict] = {
         "platform": "Relational SQL (normalized) · REST snake_case · waktu lokal WIB",
         "dashboard": "dashboards/app_smartport.py",
         "module": "enterprises.smartport.server:app",
-        "roles": ["Port Planner", "Yard Supervisor", "Viewer"],
+        "roles": ["Port Planner"],
     },
     "globalcargo": {
         "name": "GlobalCargo Logistics",
@@ -71,7 +73,7 @@ ENTERPRISES: dict[str, dict] = {
         "platform": "SQL PascalCase · REST envelope {Status,Data} · Unix epoch",
         "dashboard": "dashboards/app_globalcargo.py",
         "module": "enterprises.globalcargo.server:app",
-        "roles": ["Logistics Manager", "Dispatcher", "Viewer"],
+        "roles": ["Logistics Manager"],
     },
     "importexport": {
         "name": "ImportExport Corp",
@@ -84,7 +86,7 @@ ENTERPRISES: dict[str, dict] = {
         "platform": "SQL (skema berbahasa Indonesia) · API XML · format dd/mm/yyyy",
         "dashboard": "dashboards/app_importexport.py",
         "module": "enterprises.importexport.server:app",
-        "roles": ["Trade Officer", "Procurement Manager", "Viewer"],
+        "roles": ["Trade Officer"],
     },
     "customs": {
         "name": "Customs Authority",
@@ -97,7 +99,7 @@ ENTERPRISES: dict[str, dict] = {
         "platform": "SQL + hash-chained audit · REST JSON + API key ketat · ISO-8601 +07:00",
         "dashboard": "dashboards/app_customs.py",
         "module": "enterprises.customs.server:app",
-        "roles": ["Customs Officer", "Risk Analyst", "Supervisor"],
+        "roles": ["Customs Officer"],
     },
 }
 
