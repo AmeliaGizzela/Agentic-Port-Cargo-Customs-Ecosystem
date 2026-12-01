@@ -111,7 +111,7 @@ def overview():
     c[3].metric("Rata dwelling di yard", "-" if lk["AvgDwellHours"] is None else f"{lk['AvgDwellHours']} j")
     c = st.columns(4)
     c[0].metric("Truk dipakai (trip subkon)", f"{lk['TrucksUsed']}/{lk['OwnFleet']} ({lk['SubconTrips']})")
-    c[1].metric("Belum release Bea Cukai", f"{lk.get('AwaitingCustomsJobs', 0)} estimasi · {lk['WaitingRelease']} belum siap",
+    c[1].metric("Belum release (estimasi / belum siap)", f"{lk.get('AwaitingCustomsJobs', 0)} / {lk['WaitingRelease']}",
                 help="Estimasi = ready time masih perkiraan SmartPort, rencananya tentatif. Belum siap = kontainer "
                      "HOLD atau belum ada data bongkar, sehingga belum bisa dijadwalkan.")
     c[2].metric("Shipment risiko tinggi (ML)", lk.get("HighRiskShipments", 0))
