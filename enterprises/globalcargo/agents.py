@@ -443,6 +443,13 @@ class CommercialAgent(Agent):
             self.decide("CONTRACT", "ACCEPT dari ImportExport", ["Kontrak standar dibuat; job per kontainer dibuat"],
                         f"Kontrak aktif untuk {len(p.get('accepted', []))} shipment", conversation_id=msg.get("conversation_id"))
             return self.ctx.agents["fleet_planning_agent"].replan("new_contracts")
+        if mt == "REJECT":  # penawaran standar ditolak: tutup quote agar tidak menggantung sebagai PROPOSED
+            self.repo.db.execute("UPDATE Quote SET Status='REJECTED' WHERE RequestId=? AND Kind='STANDARD'",
+                                 (p["request_id"],))
+            self.decide("CONTRACT", "REJECT dari ImportExport", [str(p.get("reason", ""))],
+                        "Penawaran ditutup; tidak ada kontrak / job baru", conversation_id=msg.get("conversation_id"),
+                        human_required=True)
+            return {"rejected": p["request_id"]}
         return {}
 
     def on_express_request(self, msg: dict) -> dict:

@@ -41,7 +41,7 @@ def run_one(scenario: str, strategy: str) -> dict:
     t0 = time.time()
     while True:
         time.sleep(1.0)
-        st = requests.get(f"{CC}/scenario/status", timeout=30).json()["run"]
+        st = requests.get(f"{CC}/scenario/status", headers=CC_H, timeout=30).json()["run"]
         if st["status"] in ("DONE", "FAILED"):
             break
         if time.time() - t0 > 900:

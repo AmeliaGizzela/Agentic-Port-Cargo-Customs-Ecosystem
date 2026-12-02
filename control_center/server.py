@@ -503,7 +503,8 @@ def scenario_run(body: dict, x_api_key: str | None = Header(default=None)):
 
 
 @app.get("/scenario/status")
-def scenario_status():
+def scenario_status(x_api_key: str | None = Header(default=None)):
+    _require_admin(x_api_key)   # memuat utilitas tiap perusahaan
     return {"run": STATE.get("run"), "pending": bus.pending(), "sim_time_h": STATE["sim_time_h"]}
 
 

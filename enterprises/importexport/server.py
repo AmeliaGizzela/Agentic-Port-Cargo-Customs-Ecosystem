@@ -261,7 +261,7 @@ def kpi(consumer: str = Depends(make_guard(ctx, "kpi"))):
             "rata_skor_kesiapan": round(sum(float(r["skor_kesiapan"] or 0.0) for r in rows) / n, 3) if n else 0.0,
             "deklarasi_diajukan": sum(1 for r in rows if r["nomor_aju"]),
             "dirilis_pabean": sum(r["status_pabean"] == "RILIS" for r in rows),
-            "ditahan_pabean": sum(r["status_pabean"] == "DITAHAN" for r in rows),
+            "ditahan_pabean": sum(r["status_pabean"] in ("DITAHAN", "DITOLAK") for r in rows),
             "pengiriman_tepat_waktu": on_time,
             "total_jam_terlambat": round(sum(float(r["terlambat_jam"] or 0.0) for r in rows), 2),
             "denda_produksi_juta": round(penalty, 2), "biaya_trucking_juta": round(trip_cost, 2),

@@ -517,7 +517,7 @@ with tabs[4]:
 with tabs[5]:
     hint("Agen AI Customs dan pesan A2A dengan perusahaan lain.",
          "<code>verification_agent</code> mengirim <b>REQUEST document_request</b> ke ImportExport bila dokumen "
-         "deklarasi kurang; <code>risk_agent</code> mengirim <b>INFORM customs_release</b> setelah petugas memutuskan.")
+         "deklarasi kurang; <code>officer_desk</code> (meja petugas) mengirim <b>INFORM customs_release</b> setelah petugas memutuskan.")
     ui.agents_panel(EID)
     reqs = api("GET", "/customs/api/document-requests", quiet=True)
     if reqs and reqs["requests"]:

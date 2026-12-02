@@ -294,12 +294,13 @@ class OfficerDesk:
             "ai_recommendation": ai["text"], "ai_lane": ai["lane"],
             "followed_ai": "MENGIKUTI AI" if followed else "OVERRIDE AI",
             "wait_h": wait_h, "lane_target_h": target_h, "red_confirmed": bool(confirm_red)}, human_required=True)
-        agent = self.ctx.agents["risk_agent"]
         payload = {"declaration_no": declaration_no, "shipment_ref": d["shipment_ref"],
-                   "status": "RELEASED" if status == "RELEASED" else "HOLD", "release_h": rel, "lane": lane,
+                   "status": status,  # RELEASED | HOLD | REJECTED (status asli, tidak diringkas jadi HOLD)
+                   "release_h": rel, "lane": lane, "decided_by": "HUMAN_SIMULATED" if simulated else "HUMAN",
                    "note": f"Keputusan petugas {officer}" + (" (proxy manusia tersimulasi)" if simulated else "")}
-        agent.send("smartport.yard_agent", "INFORM", "customs_release", payload)
-        agent.send("importexport.document_agent", "INFORM", "customs_release", payload)
+        for receiver in ("smartport.yard_agent", "importexport.document_agent"):
+            # pengirim = meja petugas (manusia), bukan risk_agent: AI hanya memberi rekomendasi
+            self._send(receiver, payload)
         self.ctx.bus.report_decision({
             "enterprise": "customs", "agent": "customs.officer_desk (HUMAN)", "action": f"OFFICER_{decision}",
             "perception": f"Rekomendasi AI: jalur {d['recommended_lane']}", "reasoning": [notes or "-"],
@@ -308,6 +309,11 @@ class OfficerDesk:
             "sim_time_h": self.ctx.now(), "conversation_id": None, "simulated_human": simulated})
         return {"declaration_no": declaration_no, "status": status, "release_h": rel, "lane": lane,
                 "followed_ai": followed, "ai_recommendation": ai["text"], "wait_h": wait_h}
+
+    def _send(self, receiver: str, payload: dict) -> dict:
+        return self.ctx.bus.send({"sender": "customs.officer_desk", "receiver": receiver, "message_type": "INFORM",
+                                  "task": "customs_release", "payload": payload, "conversation_id": None,
+                                  "in_reply_to": None, "reply_required": False, "sim_time_h": self.ctx.now()})
 
     def auto(self, declaration_no: str) -> dict:
         """Proxy manusia tersimulasi (aktif hanya jika auto_officer=True)."""

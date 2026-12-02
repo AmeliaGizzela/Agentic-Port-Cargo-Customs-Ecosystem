@@ -38,7 +38,7 @@ refresh = ui.auto_refresh_toggle("rf_ie")
 DOK = {"COMPLETE": ("Lengkap", "green"), "INCOMPLETE": ("Belum lengkap", "yellow")}
 PABEAN = {"BELUM_DIAJUKAN": ("Belum diajukan", "gray"), "DIAJUKAN": ("Diajukan, menunggu Bea Cukai", "blue"),
           "DALAM_PEMERIKSAAN": ("Sedang diperiksa Bea Cukai", "blue"), "RILIS": ("Boleh keluar (rilis)", "green"),
-          "DITAHAN": ("Ditahan Bea Cukai", "red")}
+          "DITAHAN": ("Ditahan Bea Cukai", "red"), "DITOLAK": ("Ditolak Bea Cukai", "red")}
 ANGKUT = {"BELUM_DIKONTRAK": ("Belum ada truk", "gray"), "CFP_DIKIRIM": ("Mencari truk (minta penawaran)", "blue"),
           "PENAWARAN_DITOLAK": ("Penawaran truk ditolak", "red"), "DIKONTRAK": ("Truk sudah dipesan", "blue"),
           "ON_TIME": ("Truk dijadwalkan, tepat waktu", "green"), "AT_RISK": ("Berisiko telat", "yellow"),
@@ -172,7 +172,7 @@ def tahap(s: dict) -> int:
         return len(ALUR)
     if s.get("status_pabean") == "RILIS":
         return 4
-    if s.get("status_pabean") in ("DIAJUKAN", "DALAM_PEMERIKSAAN", "DITAHAN"):
+    if s.get("status_pabean") in ("DIAJUKAN", "DALAM_PEMERIKSAAN", "DITAHAN", "DITOLAK"):
         return 3
     if s.get("status_dokumen") == "COMPLETE":
         return 2
@@ -180,7 +180,7 @@ def tahap(s: dict) -> int:
 
 
 def nada_pengiriman(s: dict) -> str:
-    if s.get("status_pabean") == "DITAHAN" or num(s.get("terlambat_jam")) > 0 or s.get("status_angkutan") in (
+    if s.get("status_pabean") in ("DITAHAN", "DITOLAK") or num(s.get("terlambat_jam")) > 0 or s.get("status_angkutan") in (
             "PENAWARAN_DITOLAK", "LATE"):
         return "red"
     if s.get("status_dokumen") != "COMPLETE" or s.get("status_angkutan") == "AT_RISK":

@@ -49,7 +49,7 @@ CREATE TABLE IF NOT EXISTS permintaan_dokumen(id INTEGER PRIMARY KEY AUTOINCREME
   dokumen TEXT, catatan TEXT, cara_menyelesaikan TEXT, diterima_pada TEXT, id_pesan TEXT, status TEXT);
 """
 
-_CUSTOMS_STATUS = {"RELEASED": "RILIS", "HOLD": "DITAHAN", "INSPECTION": "DITAHAN", "REJECTED": "DITAHAN"}
+_CUSTOMS_STATUS = {"RELEASED": "RILIS", "HOLD": "DITAHAN", "INSPECTION": "DITAHAN", "REJECTED": "DITOLAK"}
 
 
 class PayloadError(ValueError):

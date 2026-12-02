@@ -103,8 +103,12 @@ a{{color:{color}}}.card{{background:#fff;border:1px solid #dde1e7;border-radius:
         return build_agent_card(ctx.eid, meta, agents)
 
     @app.get("/governance")
-    def governance():
-        return ctx.governance
+    def governance(x_api_key: str | None = Header(default=None)):
+        # Aturan akses & batasan AI boleh publik (transparansi), tetapi decision_policy berisi
+        # batas tawar/ambang internal -> hanya pemilik atau Control Center.
+        if consumer_from_key(x_api_key) in ("control_center", ctx.eid):
+            return ctx.governance
+        return {k: v for k, v in ctx.governance.items() if k != "decision_policy"}
 
     @app.post("/a2a/inbox")
     async def inbox(request: Request, x_api_key: str | None = Header(default=None)):

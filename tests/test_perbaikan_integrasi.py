@@ -38,7 +38,7 @@ def _run_s1():
                                                   "auto_officer": True, "bus_delay_s": 0}, headers=CC_H, timeout=30)
     assert r.status_code == 200, r.text
     for _ in range(300):
-        st = requests.get(f"{CC}/scenario/status", timeout=30).json()["run"]
+        st = requests.get(f"{CC}/scenario/status", headers=CC_H, timeout=30).json()["run"]
         if st["status"] in ("DONE", "FAILED"):
             assert st["status"] == "DONE", st.get("error")
             return st
@@ -67,12 +67,12 @@ def test_s1_eta_to_customs_and_no_on_time_without_declaration():
 def test_control_center_internal_endpoints_need_admin_key():
     gc = {"X-API-Key": API_KEYS["globalcargo"]}
     for path in ("/kpi", "/kpi/history", "/ecosystem/state", "/scenario/runs", "/env/events", "/registry",
-                 "/bus/status", "/evaluation"):
+                 "/bus/status", "/evaluation", "/scenario/status"):
         assert requests.get(f"{CC}{path}", timeout=60).status_code == 401, path
         assert requests.get(f"{CC}{path}", headers=gc, timeout=60).status_code == 403, path
         assert requests.get(f"{CC}{path}", headers=CC_H, timeout=60).status_code == 200, path
     # info umum tetap terbuka (dipakai skrip evaluasi & health check)
-    for path in ("/health", "/scenario/status", "/scenarios", "/schema-mapping"):
+    for path in ("/health", "/scenarios", "/schema-mapping"):
         assert requests.get(f"{CC}{path}", timeout=30).status_code == 200, path
 
 

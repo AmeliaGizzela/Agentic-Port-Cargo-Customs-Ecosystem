@@ -41,7 +41,7 @@ FIELD_MAP = {
                    "release_at": "release_h", "submitted_at": "submitted_h"}},
 }
 
-_IE_CUSTOMS = {"RILIS": "RELEASED", "DITAHAN": "HOLD", "DIAJUKAN": "SUBMITTED", "DALAM_PEMERIKSAAN": "UNDER_REVIEW",
+_IE_CUSTOMS = {"RILIS": "RELEASED", "DITAHAN": "HOLD", "DITOLAK": "REJECTED", "DIAJUKAN": "SUBMITTED", "DALAM_PEMERIKSAAN": "UNDER_REVIEW",
                "BELUM_DIAJUKAN": "NOT_SUBMITTED"}
 
 

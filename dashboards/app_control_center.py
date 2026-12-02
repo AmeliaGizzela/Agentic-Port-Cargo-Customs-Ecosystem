@@ -154,7 +154,7 @@ def ecosystem():
     reg = cc_get("/registry")
     items = [r for r in (reg or {}).get("registry", []) if r["enterprise"] in ENTERPRISES]
     down = [r for r in items if r["health"] != "UP"]
-    status_run = {"RUNNING": "sedang berjalan", "DONE": "selesai", "ERROR": "gagal"}.get(run.get("status"),
+    status_run = {"RUNNING": "sedang berjalan", "DONE": "selesai", "FAILED": "gagal"}.get(run.get("status"),
                                                                                        run.get("status") or "")
     teks = (f"Skenario <b>{esc(run['scenario'])}</b> {status_run}. " if run.get("scenario")
             else "Belum ada skenario yang dijalankan. ")
@@ -264,14 +264,14 @@ with tabs[1]:
         s = cc_get("/scenario/status")
         r = (s or {}).get("run") or {}
         status = r.get("status")
-        cur = {"RUNNING": 2, "DONE": 4, "ERROR": 2}.get(status, 0)
+        cur = {"RUNNING": 2, "DONE": 4, "FAILED": 2}.get(status, 0)
         md(ui.stepper([("Pilih skenario", "", "dan strategi"),
                        ("Reset & jalankan", "", esc(r.get("run_id", ""))),
                        ("Agen bekerja", "", f"langkah: {esc(r.get('step', ''))}" if status == "RUNNING" else ""),
                        ("Bandingkan hasil", "", "sebelum vs sesudah")], cur))
         if not r:
             return
-        tone = {"DONE": "ok", "ERROR": "bad"}.get(status, "info")
+        tone = {"DONE": "ok", "FAILED": "bad"}.get(status, "info")
         ui.banner(tone, f"{esc(r['run_id'])} · {esc(r['scenario'])} · {esc(STRATEGI_SINGKAT.get(r['strategy'], r['strategy']))} · "
                         f"status {esc(status)}",
                   f"Langkah: {esc(r.get('step'))} · pesan di antrean {s['pending']} · waktu simulasi "

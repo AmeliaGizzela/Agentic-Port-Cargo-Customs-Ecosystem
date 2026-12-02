@@ -60,7 +60,7 @@ def _run_s0(auto_officer: bool) -> dict:
                                                   "auto_officer": auto_officer, "bus_delay_s": 0}, headers=CC_H, timeout=30)
     assert r.status_code == 200, r.text
     for _ in range(300):
-        st = requests.get(f"{CC}/scenario/status", timeout=30).json()["run"]
+        st = requests.get(f"{CC}/scenario/status", headers=CC_H, timeout=30).json()["run"]
         if st["status"] in ("DONE", "FAILED"):
             assert st["status"] == "DONE", st.get("error")
             return st

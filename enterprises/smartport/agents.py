@@ -196,14 +196,23 @@ class BerthPlanningAgent(Agent):
         neg["rejected"] = [x["option"] for x in neg["log"] if x.get("action") == "REJECT_COUNTER"]
         util = {o["option_id"]: o["sp_utility"] for o in neg["options"]}
         k, K = neg["round"], neg["max_rounds"]
+        u_best = max(util.values())
+        u_res = u_best - float(self.policy["max_concession_jt"])
+        if mt in ("REJECT", "REFUSE"):  # mitra menolak semua opsi tanpa counter -> langsung ke mediator
+            neg["log"].append({"round": k, "by": "oceanline", "action": mt, "option": p.get("option_id")})
+            return self._request_mediation(neg, util, u_res, [f"OceanLine {mt} pada ronde {k}: {p.get('reason', '-')}"],
+                                           "Mitra menolak tanpa counter-proposal")
+        if mt not in ("ACCEPT", "COUNTER_PROPOSE") or p.get("option_id") not in util:
+            self.ctx.audit(self.name, "PESAN_DITOLAK", {
+                "decision": f"berth_negotiation {mt} dengan opsi {p.get('option_id')!r} tidak dikenali; diabaikan",
+                "neg_id": neg["neg_id"]})
+            return {"ignored": f"unsupported {mt} / option"}
         if mt == "ACCEPT":
             neg["log"].append({"round": k, "by": "oceanline", "action": "ACCEPT", "option": p["option_id"]})
             return self.finalize(neg, p["option_id"], f"OceanLine menerima opsi {p['option_id']} pada ronde {k}")
         # COUNTER_PROPOSE
         counter = p["option_id"]
         neg["log"].append({"round": k, "by": "oceanline", "action": "COUNTER_PROPOSE", "option": counter})
-        u_best = max(util.values())
-        u_res = u_best - float(self.policy["max_concession_jt"])
 
         def aspiration(r: int) -> float:  # konsesi linear berbasis waktu: ronde 1 = utilitas terbaik, ronde K = reservasi
             return u_best - (u_best - u_res) * ((r - 1) / max(K - 1, 1))
@@ -251,9 +260,12 @@ class BerthPlanningAgent(Agent):
                         conversation_id=neg["conversation_id"])
             self._propose(neg, keep_offer)
             return {"round": k + 1, "offer": keep_offer}
+        return self._request_mediation(neg, util, u_res, reasoning, "Tidak ada kesepakatan hingga batas ronde")
+
+    def _request_mediation(self, neg: dict, util: dict, u_res: float, reasoning: list[str], why: str) -> dict:
         neg["status"] = "MEDIATION"
         self.repo.save_negotiation(neg)
-        self.decide("REQUEST_MEDIATION", "Tidak ada kesepakatan hingga batas ronde", reasoning,
+        self.decide("REQUEST_MEDIATION", why, reasoning,
                     "Minta mediasi Global Control Center (Nash bargaining)", conversation_id=neg["conversation_id"])
         self.send("control_center.coordinator_agent", "MEDIATION_REQUEST", "berth_mediation", {
             "neg_id": neg["neg_id"], "partner": neg["counterpart"], "requester": self.address,
@@ -318,7 +330,10 @@ class BerthPlanningAgent(Agent):
         partner = {v["vessel_id"] for v in vessels if v["is_partner_agent"]}
         self.send("oceanline.negotiation_agent", "INFORM", "berth_plan", {
             "plan_version": version, "mode": mode, "negotiation_id": negotiation_id,
-            "assignments": [dict(p, status=vstatus[p["vessel_id"]]) for p in plan if p["vessel_id"] in partner]})
+            # whitelist: biaya crane & flag internal planner tidak ikut terkirim ke pelayaran
+            "assignments": [{"vessel_id": p["vessel_id"], "berth_id": p["berth_id"], "start_h": p["start_h"],
+                             "end_h": p["end_h"], "wait_h": p.get("wait_h"), "status": vstatus[p["vessel_id"]]}
+                            for p in plan if p["vessel_id"] in partner]})
         self.state = "idle"
         self.ctx.agents["yard_agent"].publish_availability(f"berth_plan_v{version}")
         return {"plan_version": version, "metrics": metrics}
@@ -366,13 +381,19 @@ class YardAgent(Agent):
                         "status": status, "customs_status": b["customs_status"], "release_h": rel, "lane": b["lane"]})
         return out
 
+    @staticmethod
+    def external_view(rows: list[dict]) -> list[dict]:
+        """Jalur pabean (MERAH/KUNING/HIJAU) adalah data Bea Cukai: dipakai internal terminal, tidak diteruskan ke mitra."""
+        return [{k: v for k, v in r.items() if k != "lane"} for r in rows]
+
     def publish_availability(self, reason: str) -> None:
         avail = self.compute_availability()
-        sig = _sig(avail)
+        gc = self.external_view(avail)
+        sig = _sig(gc)
         if self.last_sig.get("gc") != sig:
             self.last_sig["gc"] = sig
             self.send("globalcargo.fleet_planning_agent", "INFORM", "container_availability",
-                      {"reason": reason, "batches": avail})
+                      {"reason": reason, "batches": gc})
         ie = [{"shipment_id": a["shipment_id"], "vessel_id": a["vessel_id"], "berth_id": a["berth_id"],
                "discharge_from_h": a["discharge_h"][0], "discharge_to_h": a["discharge_h"][-1],
                "ready_from_h": a["ready_h"][0], "ready_to_h": a["ready_h"][-1], "status": a["status"]}

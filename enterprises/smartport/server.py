@@ -79,6 +79,8 @@ def availability(consumer: str = Depends(make_guard(ctx, "availability"))):
     rows = ctx.agents["yard_agent"].compute_availability()
     if consumer == "importexport":
         rows = [r for r in rows if r["consignee"] == "PT ImportExport Corp"]
+    if consumer not in (EID, "control_center"):
+        rows = ctx.agents["yard_agent"].external_view(rows)
     return {"availability": rows}
 
 
@@ -171,5 +173,5 @@ register_tool(ctx, "get_berth_plan", "Rencana sandar aktif (shared view)", {"typ
               lambda: {"plan_version": repo.current_version(), "assignments": repo.current_plan()})
 register_tool(ctx, "get_container_availability", "Ketersediaan kontainer untuk diangkut",
               {"type": "object", "properties": {"shipment_id": {"type": "string"}}},
-              lambda shipment_id=None: {"availability": [a for a in ctx.agents["yard_agent"].compute_availability()
-                                                          if shipment_id in (None, a["shipment_id"])]})
+              lambda shipment_id=None: {"availability": ctx.agents["yard_agent"].external_view(
+                  [a for a in ctx.agents["yard_agent"].compute_availability() if shipment_id in (None, a["shipment_id"])])})
